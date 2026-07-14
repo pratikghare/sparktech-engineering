@@ -27,6 +27,8 @@ import {
 } from '@/components/ui/sidebar'
 import { cn } from '@/lib/utils'
 import { navigation, type NavSection } from '@/config/navigation'
+import { COMPANY_NAME } from '@/config/app'
+import logo from '@/assets/logo.png'
 
 function SectionMenu({ section }: { section: NavSection }) {
   const { state, isMobile, setOpenMobile } = useSidebar()
@@ -122,9 +124,10 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 flex-row items-center border-b px-4 py-0">
-        <span className="font-semibold text-base tracking-tight group-data-[collapsible=icon]:hidden">
-          Sparktech
+      <SidebarHeader className="h-14 flex-row items-center gap-2 border-b px-4 py-0 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <img src={logo} alt={COMPANY_NAME} className="size-6 shrink-0 rounded-md object-contain -ml-1 group-data-[collapsible=icon]:ml-0" />
+        <span className="font-semibold text-base tracking-tight truncate group-data-[collapsible=icon]:hidden">
+          {COMPANY_NAME}
         </span>
       </SidebarHeader>
 

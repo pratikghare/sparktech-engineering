@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAuth, type AuthUser } from '@/context/authContext'
 import { LOGIN } from '@/graphql/documents'
+import { COMPANY_NAME } from '@/config/app'
 
 interface LoginResult {
   login: { token: string; user: AuthUser }
@@ -43,7 +44,7 @@ export default function Login() {
       <div className="space-y-6">
         <div>
           <h2 className="text-2xl font-semibold tracking-tight">Welcome back</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Sign in to your Sparktech account</p>
+          <p className="mt-1 text-sm text-muted-foreground">Sign in to your {COMPANY_NAME} account</p>
         </div>
 
         <form className="space-y-4" onSubmit={handleSubmit}>

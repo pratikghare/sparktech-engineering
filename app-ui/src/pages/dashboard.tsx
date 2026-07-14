@@ -154,10 +154,10 @@ export default function Dashboard() {
   const netPL = stats.netPL
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
+    <div className="flex flex-col gap-4 pb-4 pt-2">
 
       {/* ── KPI row ──────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <KpiCard
           title="Total Revenue"
           value={inr(stats.totalSales)}
@@ -299,7 +299,7 @@ export default function Dashboard() {
       </div>
 
       {/* ── Ops stats ─────────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { icon: Truck, label: 'Outward Challans', value: stats.totalChallans.toLocaleString('en-IN'), sub: 'Total challans issued', cls: 'bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400' },
           { icon: Package, label: 'Sales Invoices', value: stats.salesCount.toLocaleString('en-IN'), sub: 'Total invoices raised', cls: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400' },

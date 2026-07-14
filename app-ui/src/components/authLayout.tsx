@@ -1,4 +1,5 @@
 import { BarChart3, PackageCheck, ShieldCheck, Users } from 'lucide-react'
+import { COMPANY_NAME } from '@/config/app'
 
 const features = [
   { icon: PackageCheck, title: 'Operations', description: 'Manage inward, outward and inventory seamlessly' },
@@ -19,7 +20,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           <div className="flex size-9 items-center justify-center rounded-xl bg-indigo-500 shadow-lg shadow-indigo-500/30">
             <span className="text-base font-bold text-white">S</span>
           </div>
-          <span className="text-lg font-semibold tracking-tight">Sparktech</span>
+          <span className="text-lg font-semibold tracking-tight">{COMPANY_NAME}</span>
         </div>
 
         <div className="relative z-10 mt-auto mb-10">
@@ -42,7 +43,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         <p className="relative z-10 mt-6 text-xs text-zinc-600">
-          © {new Date().getFullYear()} Sparktech Engineering. All rights reserved.
+          © {new Date().getFullYear()} {COMPANY_NAME}. All rights reserved.
         </p>
       </div>
 
@@ -51,7 +52,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
           <div className="flex size-8 items-center justify-center rounded-lg bg-indigo-500">
             <span className="text-sm font-bold text-white">S</span>
           </div>
-          <span className="text-base font-semibold">Sparktech</span>
+          <span className="text-base font-semibold">{COMPANY_NAME}</span>
         </div>
 
         <div className="w-full max-w-[400px]">
