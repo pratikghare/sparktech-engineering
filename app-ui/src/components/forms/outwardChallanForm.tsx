@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FormSheet, Field, FormInput, FormSelect, FormDatePicker } from '@/components/formSheet'
+import { PartyAutocomplete, type PartyOption } from '@/components/partyAutocomplete'
 import { type OutwardChallanRecord } from '@/config/columns/outwardChallanColumns'
 import { toInputDate, fromInputDate } from '@/lib/dateUtils'
 
@@ -92,7 +93,13 @@ export function OutwardChallanForm({ open, onOpenChange, mode, initialData, next
         <FormDatePicker value={fields.date} onChange={(v) => setFields(p => ({ ...p, date: v }))} disabled={isReadOnly} />
       </Field>
       <Field label="Party Name" required>
-        <FormInput value={fields.partyName} onChange={set('partyName')} placeholder="Party name" disabled={isReadOnly} />
+        <PartyAutocomplete
+          value={fields.partyName}
+          onChange={(v) => setFields(prev => ({ ...prev, partyName: v }))}
+          onSelectParty={(party: PartyOption) => setFields(prev => ({ ...prev, partyName: party.name }))}
+          placeholder="Party name"
+          disabled={isReadOnly}
+        />
       </Field>
       <Field label="Description" required>
         <FormInput value={fields.description} onChange={set('description')} placeholder="Part description" disabled={isReadOnly} />

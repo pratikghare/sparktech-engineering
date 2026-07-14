@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FormSheet, Field, FormInput, FormSelect, FormDatePicker } from '@/components/formSheet'
+import { PartyAutocomplete, type PartyOption } from '@/components/partyAutocomplete'
 import { type SalesRecord } from '@/config/columns/salesColumns'
 import { toInputDate, fromInputDate, calcFyYear } from '@/lib/dateUtils'
 
@@ -41,10 +42,12 @@ const BLANK = {
 
 export function SaleForm({ open, onOpenChange, mode, entityLabel, initialData, nextId, onSave }: SaleFormProps) {
   const [fields, setFields] = useState(BLANK)
+  const [gstLocked, setGstLocked] = useState(false)
   const isReadOnly = mode === 'view'
 
   useEffect(() => {
     if (!open) return
+    setGstLocked(false)
     if (mode !== 'add' && initialData) {
       let gstKey: GstKey = 'gst-18'
       if (initialData.igst != null && initialData.igst > 0) gstKey = 'igst-18'
@@ -67,6 +70,16 @@ export function SaleForm({ open, onOpenChange, mode, entityLabel, initialData, n
 
   const set = (k: keyof typeof BLANK) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setFields(prev => ({ ...prev, [k]: e.target.value }))
+
+  function handlePartyNameChange(value: string) {
+    setFields(prev => ({ ...prev, partyName: value }))
+    setGstLocked(false)
+  }
+
+  function handleSelectParty(party: PartyOption) {
+    setFields(prev => ({ ...prev, partyName: party.name, gstin: party.gstin ?? '' }))
+    setGstLocked(!!party.gstin)
+  }
 
   const taxable = fields.taxableAmount ? parseFloat(fields.taxableAmount) : null
   const computed = computeGst(taxable, fields.gstKey as GstKey)
@@ -118,10 +131,16 @@ export function SaleForm({ open, onOpenChange, mode, entityLabel, initialData, n
         <FormInput value={fields.billNo} onChange={set('billNo')} placeholder="e.g. INV-001" disabled={isReadOnly} />
       </Field>
       <Field label="Party Name" required>
-        <FormInput value={fields.partyName} onChange={set('partyName')} placeholder="Party name" disabled={isReadOnly} />
+        <PartyAutocomplete
+          value={fields.partyName}
+          onChange={handlePartyNameChange}
+          onSelectParty={handleSelectParty}
+          placeholder="Party name"
+          disabled={isReadOnly}
+        />
       </Field>
-      <Field label="GSTIN">
-        <FormInput value={fields.gstin} onChange={set('gstin')} placeholder="27XXXXX..." disabled={isReadOnly} />
+      <Field label="GSTIN" hint={gstLocked ? 'From party master — change party name to edit' : undefined}>
+        <FormInput value={fields.gstin} onChange={set('gstin')} placeholder="27XXXXX..." disabled={isReadOnly || gstLocked} />
       </Field>
       <Field label="HSN / SAC Code">
         <FormInput value={fields.hsnSac} onChange={set('hsnSac')} placeholder="e.g. 7326" disabled={isReadOnly} />

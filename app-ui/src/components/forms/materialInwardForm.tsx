@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FormSheet, Field, FormInput, FormSelect, FormDatePicker } from '@/components/formSheet'
+import { PartyAutocomplete, type PartyOption } from '@/components/partyAutocomplete'
+import { SiteAutocomplete, type SiteOption } from '@/components/siteAutocomplete'
 import { type MaterialInwardRecord } from '@/config/columns/materialInwardColumns'
 import { toInputDate, fromInputDate } from '@/lib/dateUtils'
 
@@ -74,7 +76,13 @@ export function MaterialInwardForm({ open, onOpenChange, mode, initialData, next
         <FormDatePicker value={fields.date} onChange={(v) => setFields(p => ({ ...p, date: v }))} disabled={isReadOnly} />
       </Field>
       <Field label="Party Name">
-        <FormInput value={fields.partyName} onChange={set('partyName')} placeholder="Supplier name" disabled={isReadOnly} />
+        <PartyAutocomplete
+          value={fields.partyName}
+          onChange={(v) => setFields(prev => ({ ...prev, partyName: v }))}
+          onSelectParty={(party: PartyOption) => setFields(prev => ({ ...prev, partyName: party.name }))}
+          placeholder="Supplier name"
+          disabled={isReadOnly}
+        />
       </Field>
       <Field label="Description" required>
         <FormInput value={fields.description} onChange={set('description')} placeholder="Material description" disabled={isReadOnly} />
@@ -101,7 +109,13 @@ export function MaterialInwardForm({ open, onOpenChange, mode, initialData, next
         <FormInput type="number" min="0" step="0.01" value={fields.payment} onChange={set('payment')} placeholder="0.00" disabled={isReadOnly} />
       </Field>
       <Field label="Site Name">
-        <FormInput value={fields.siteName} onChange={set('siteName')} placeholder="Site name" disabled={isReadOnly} />
+        <SiteAutocomplete
+          value={fields.siteName}
+          onChange={(v) => setFields(prev => ({ ...prev, siteName: v }))}
+          onSelectSite={(site: SiteOption) => setFields(prev => ({ ...prev, siteName: site.name }))}
+          placeholder="Site name"
+          disabled={isReadOnly}
+        />
       </Field>
     </FormSheet>
   )

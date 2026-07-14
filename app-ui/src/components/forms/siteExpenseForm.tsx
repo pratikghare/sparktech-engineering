@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FormSheet, Field, FormInput, FormSelect, FormDatePicker } from '@/components/formSheet'
+import { PartyAutocomplete, type PartyOption } from '@/components/partyAutocomplete'
+import { SiteAutocomplete, type SiteOption } from '@/components/siteAutocomplete'
 import { type SiteExpenseRecord } from '@/config/columns/siteExpensesColumns'
 import { toInputDate, fromInputDate } from '@/lib/dateUtils'
 
@@ -71,7 +73,13 @@ export function SiteExpenseForm({ open, onOpenChange, mode, initialData, nextId,
         <FormDatePicker value={fields.date} onChange={(v) => setFields(p => ({ ...p, date: v }))} disabled={isReadOnly} />
       </Field>
       <Field label="Party Name">
-        <FormInput value={fields.partyName} onChange={set('partyName')} placeholder="Supplier name" disabled={isReadOnly} />
+        <PartyAutocomplete
+          value={fields.partyName}
+          onChange={(v) => setFields(prev => ({ ...prev, partyName: v }))}
+          onSelectParty={(party: PartyOption) => setFields(prev => ({ ...prev, partyName: party.name }))}
+          placeholder="Supplier name"
+          disabled={isReadOnly}
+        />
       </Field>
       <Field label="Item / Description" required>
         <FormInput value={fields.item} onChange={set('item')} placeholder="Item purchased" disabled={isReadOnly} />
@@ -89,7 +97,13 @@ export function SiteExpenseForm({ open, onOpenChange, mode, initialData, nextId,
         </FormSelect>
       </Field>
       <Field label="Site Name">
-        <FormInput value={fields.siteName} onChange={set('siteName')} placeholder="Site name" disabled={isReadOnly} />
+        <SiteAutocomplete
+          value={fields.siteName}
+          onChange={(v) => setFields(prev => ({ ...prev, siteName: v }))}
+          onSelectSite={(site: SiteOption) => setFields(prev => ({ ...prev, siteName: site.name }))}
+          placeholder="Site name"
+          disabled={isReadOnly}
+        />
       </Field>
     </FormSheet>
   )

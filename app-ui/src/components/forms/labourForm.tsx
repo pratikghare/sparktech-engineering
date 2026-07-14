@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FormSheet, Field, FormInput, FormDatePicker } from '@/components/formSheet'
+import { SiteAutocomplete, type SiteOption } from '@/components/siteAutocomplete'
 import { type LabourRecord } from '@/config/columns/labourColumns'
 import { toInputDate, fromInputDate } from '@/lib/dateUtils'
 
@@ -89,7 +90,13 @@ export function LabourForm({ open, onOpenChange, mode, initialData, nextId, onSa
         <FormInput type="number" min="0" step="0.01" value={fields.ratePerDay} onChange={set('ratePerDay')} placeholder="0.00" disabled={isReadOnly} />
       </Field>
       <Field label="Site Name">
-        <FormInput value={fields.siteName} onChange={set('siteName')} placeholder="Site name" disabled={isReadOnly} />
+        <SiteAutocomplete
+          value={fields.siteName}
+          onChange={(v) => setFields(prev => ({ ...prev, siteName: v }))}
+          onSelectSite={(site: SiteOption) => setFields(prev => ({ ...prev, siteName: site.name }))}
+          placeholder="Site name"
+          disabled={isReadOnly}
+        />
       </Field>
 
       <div className="rounded-md border bg-muted/40 px-3 py-3">
