@@ -104,7 +104,7 @@ export function UserMenu() {
 
         <DropdownMenuGroup>
           <DropdownMenuItem
-            className="gap-2 cursor-pointer"
+            className="gap-2 cursor-pointer text-xs"
             onClick={() => navigate('/profile')}
           >
             <UserRound className="size-4 text-muted-foreground" />
@@ -115,7 +115,7 @@ export function UserMenu() {
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          <DropdownMenuItem className="gap-2 cursor-pointer text-destructive focus:text-destructive" onClick={handleLogout}>
+          <DropdownMenuItem className="gap-2 cursor-pointer text-xs" variant="destructive" onClick={handleLogout}>
             <LogOut className="size-4" />
             Sign Out
           </DropdownMenuItem>

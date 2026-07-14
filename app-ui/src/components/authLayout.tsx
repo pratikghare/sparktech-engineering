@@ -1,5 +1,6 @@
 import { BarChart3, PackageCheck, ShieldCheck, Users } from 'lucide-react'
 import { COMPANY_NAME } from '@/config/app'
+import logo from '@/assets/logo.png'
 
 const features = [
   { icon: PackageCheck, title: 'Operations', description: 'Manage inward, outward and inventory seamlessly' },
@@ -17,9 +18,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
         <div className="absolute top-0 right-0 w-px h-full bg-gradient-to-b from-transparent via-white/10 to-transparent" />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-indigo-500 shadow-lg shadow-indigo-500/30">
-            <span className="text-base font-bold text-white">S</span>
-          </div>
+          <img src={logo} alt={COMPANY_NAME} className="size-9 shrink-0 rounded-xl object-contain drop-shadow-[0_0_12px_rgba(99,102,241,0.4)]" />
           <span className="text-lg font-semibold tracking-tight">{COMPANY_NAME}</span>
         </div>
 
@@ -48,14 +47,12 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center bg-background px-6 py-12">
-        <div className="lg:hidden flex items-center gap-2.5 mb-8">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-indigo-500">
-            <span className="text-sm font-bold text-white">S</span>
-          </div>
-          <span className="text-base font-semibold">{COMPANY_NAME}</span>
-        </div>
-
         <div className="w-full max-w-[400px]">
+          <div className="lg:hidden flex items-center gap-2.5 mb-8">
+            <img src={logo} alt={COMPANY_NAME} className="size-8 shrink-0 rounded-lg object-contain" />
+            <span className="text-base font-semibold">{COMPANY_NAME}</span>
+          </div>
+
           {children}
         </div>
       </div>
