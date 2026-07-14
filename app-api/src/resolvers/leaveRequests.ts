@@ -121,6 +121,13 @@ export const leaveRequestsResolvers = {
         return { leaveType, allocated, used, remaining: Math.max(0, allocated - used) }
       })
     },
+    async pendingLeaveCount(_: unknown, __: unknown, ctx: GqlContext) {
+      requireAuth(ctx)
+      const [rows] = await pool.query<RowDataPacket[]>(
+        `SELECT COUNT(*) AS total FROM leave_requests WHERE status = 'PENDING'`,
+      )
+      return rows[0]?.total ?? 0
+    },
   },
 
   Mutation: {

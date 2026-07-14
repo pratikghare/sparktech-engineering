@@ -46,6 +46,7 @@ export const leaveRequestsTypeDefs = `#graphql
       dateTo: String
     ): LeaveRequestPage!
     leaveBalances(employeeId: String): [LeaveBalanceEntry!]!
+    pendingLeaveCount: Int!
   }
 
   type Mutation {

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useServerTable } from '@/hooks/useServerTable'
 import { cn } from '@/lib/utils'
 import {
-  LEAVE_REQUESTS, LEAVE_BALANCES, CREATE_LEAVE_REQUEST, UPDATE_LEAVE_REQUEST, DELETE_LEAVE_REQUEST,
+  LEAVE_REQUESTS, LEAVE_BALANCES, PENDING_LEAVE_COUNT, CREATE_LEAVE_REQUEST, UPDATE_LEAVE_REQUEST, DELETE_LEAVE_REQUEST,
   APPROVE_LEAVE_REQUEST, REJECT_LEAVE_REQUEST, CANCEL_LEAVE_REQUEST,
 } from '@/graphql/documents'
 
@@ -44,12 +44,12 @@ export default function Leave() {
   const { data, loading } = useQuery<{ leaveRequests: { items: LeaveRequestRecord[]; pageInfo: PageInfo } }>(LEAVE_REQUESTS, { variables, notifyOnNetworkStatusChange: true })
   const { data: balanceData } = useQuery<{ leaveBalances: LeaveBalance[] }>(LEAVE_BALANCES)
 
-  const [createLeaveRequest] = useMutation(CREATE_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }] })
+  const [createLeaveRequest] = useMutation(CREATE_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }, { query: PENDING_LEAVE_COUNT }] })
   const [updateLeaveRequest] = useMutation(UPDATE_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }] })
-  const [deleteLeaveRequest] = useMutation(DELETE_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }] })
-  const [approveLeaveRequest] = useMutation(APPROVE_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }, { query: LEAVE_BALANCES }] })
-  const [rejectLeaveRequest] = useMutation(REJECT_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }] })
-  const [cancelLeaveRequest] = useMutation(CANCEL_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }, { query: LEAVE_BALANCES }] })
+  const [deleteLeaveRequest] = useMutation(DELETE_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }, { query: PENDING_LEAVE_COUNT }] })
+  const [approveLeaveRequest] = useMutation(APPROVE_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }, { query: LEAVE_BALANCES }, { query: PENDING_LEAVE_COUNT }] })
+  const [rejectLeaveRequest] = useMutation(REJECT_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }, { query: PENDING_LEAVE_COUNT }] })
+  const [cancelLeaveRequest] = useMutation(CANCEL_LEAVE_REQUEST, { refetchQueries: [{ query: LEAVE_REQUESTS, variables }, { query: LEAVE_BALANCES }, { query: PENDING_LEAVE_COUNT }] })
 
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add')
@@ -98,8 +98,8 @@ export default function Leave() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="flex flex-1 flex-col min-h-0 gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 shrink-0">
         {balances.map(b => <BalanceCard key={b.leaveType} balance={b} />)}
       </div>
 

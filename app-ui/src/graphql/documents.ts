@@ -693,6 +693,10 @@ export const LEAVE_BALANCES = gql`
   }
 `
 
+export const PENDING_LEAVE_COUNT = gql`
+  query PendingLeaveCount { pendingLeaveCount }
+`
+
 export const CREATE_LEAVE_REQUEST = gql`
   mutation CreateLeaveRequest($input: LeaveRequestInput!) {
     createLeaveRequest(input: $input) { id employeeId employeeName leaveType startDate endDate days reason status approvedBy approvedAt remarks }

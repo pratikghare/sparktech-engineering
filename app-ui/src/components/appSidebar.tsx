@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
+import { useQuery } from '@apollo/client/react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import { PENDING_LEAVE_COUNT } from '@/graphql/documents'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +32,16 @@ import { navigation, type NavSection } from '@/config/navigation'
 import { COMPANY_NAME } from '@/config/app'
 import logo from '@/assets/logo.png'
 
-function SectionMenu({ section }: { section: NavSection }) {
+function NavBadge({ count }: { count: number }) {
+  if (!count) return null
+  return (
+    <span className="ml-auto flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none text-primary-foreground">
+      {count > 99 ? '99+' : count}
+    </span>
+  )
+}
+
+function SectionMenu({ section, badges }: { section: NavSection; badges: Record<string, number> }) {
   const { state, isMobile, setOpenMobile } = useSidebar()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -73,6 +84,7 @@ function SectionMenu({ section }: { section: NavSection }) {
                 >
                   <item.icon className="size-4 shrink-0 text-muted-foreground" />
                   {item.title}
+                  <NavBadge count={badges[item.path] ?? 0} />
                 </DropdownMenuItem>
               ))}
             </DropdownMenuGroup>
@@ -108,6 +120,7 @@ function SectionMenu({ section }: { section: NavSection }) {
               >
                 <item.icon />
                 <span>{item.title}</span>
+                <NavBadge count={badges[item.path] ?? 0} />
               </SidebarMenuSubButton>
             </SidebarMenuSubItem>
           ))}
@@ -121,6 +134,13 @@ export function AppSidebar() {
   const { pathname } = useLocation()
   const { isMobile, setOpenMobile } = useSidebar()
   const closeMobile = () => { if (isMobile) setOpenMobile(false) }
+
+  const { data: pendingLeaveData } = useQuery<{ pendingLeaveCount: number }>(PENDING_LEAVE_COUNT, {
+    pollInterval: 60_000,
+  })
+  const badges: Record<string, number> = {
+    '/workforce/leave': pendingLeaveData?.pendingLeaveCount ?? 0,
+  }
 
   return (
     <Sidebar collapsible="icon">
@@ -151,7 +171,7 @@ export function AppSidebar() {
         {navigation.sections.map((section: NavSection) => (
           <SidebarGroup key={section.key}>
             <SidebarMenu>
-              <SectionMenu section={section} />
+              <SectionMenu section={section} badges={badges} />
             </SidebarMenu>
           </SidebarGroup>
         ))}
