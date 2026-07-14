@@ -23,7 +23,7 @@ interface MyProfile {
   lastLogin: string | null
 }
 
-const BLANK = { firstName: '', lastName: '', phone: '', designation: '' }
+const BLANK = { firstName: '', lastName: '', phone: '' }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
@@ -55,7 +55,6 @@ export default function UserProfile() {
         firstName: profile.firstName,
         lastName: profile.lastName,
         phone: profile.phone ?? '',
-        designation: profile.designation ?? '',
       })
     }
   }, [profile])
@@ -68,8 +67,7 @@ export default function UserProfile() {
   const isDirty = profile != null && (
     fields.firstName !== profile.firstName ||
     fields.lastName !== profile.lastName ||
-    fields.phone !== (profile.phone ?? '') ||
-    fields.designation !== (profile.designation ?? '')
+    fields.phone !== (profile.phone ?? '')
   )
 
   async function handleSave() {
@@ -82,7 +80,6 @@ export default function UserProfile() {
             firstName: fields.firstName.trim(),
             lastName: fields.lastName.trim(),
             phone: fields.phone.trim() || null,
-            designation: fields.designation.trim() || null,
           },
         },
       })
@@ -133,8 +130,8 @@ export default function UserProfile() {
             <Field label="Phone">
               <FormInput value={fields.phone} onChange={set('phone')} placeholder="Phone number" />
             </Field>
-            <Field label="Designation">
-              <FormInput value={fields.designation} onChange={set('designation')} placeholder="e.g. Site Engineer" />
+            <Field label="Designation" hint="Set by your organization — contact an admin to change it">
+              <FormInput value={profile.designation ?? ''} disabled placeholder="—" />
             </Field>
           </div>
 

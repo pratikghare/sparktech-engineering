@@ -61,10 +61,11 @@ export const authResolvers = {
     },
     async updateMyProfile(_: unknown, { input }: { input: any }, ctx: GqlContext) {
       const auth = requireAuth(ctx)
+      // designation is set by the organization (admin/HR), not self-editable — never written here.
       await pool.query<ResultSetHeader>(
-        `UPDATE employees SET first_name=?, last_name=?, phone=?, designation=?, updated_by=?
+        `UPDATE employees SET first_name=?, last_name=?, phone=?, updated_by=?
          WHERE id=?`,
-        [input.firstName, input.lastName, input.phone ?? null, input.designation ?? null, auth.email, auth.employeeId],
+        [input.firstName, input.lastName, input.phone ?? null, auth.email, auth.employeeId],
       )
       const profile = await loadMyProfile(auth.employeeId)
       if (!profile) throw new Error('Profile not found')

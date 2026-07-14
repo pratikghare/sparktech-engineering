@@ -27,7 +27,6 @@ export const authTypeDefs = `#graphql
     firstName: String!
     lastName: String!
     phone: String
-    designation: String
   }
 
   type Query {
