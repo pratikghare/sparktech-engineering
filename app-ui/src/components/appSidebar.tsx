@@ -1,0 +1,166 @@
+import { useState } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router'
+import { ChevronDown, ChevronRight } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  SidebarRail,
+  useSidebar,
+} from '@/components/ui/sidebar'
+import { cn } from '@/lib/utils'
+import { navigation, type NavSection } from '@/config/navigation'
+
+function SectionMenu({ section }: { section: NavSection }) {
+  const { state, isMobile, setOpenMobile } = useSidebar()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(true)
+
+  const closeMobile = () => { if (isMobile) setOpenMobile(false) }
+
+  const isCollapsed = state === 'collapsed'
+  const isSectionActive = section.items.some(i => i.path === pathname)
+
+  if (isCollapsed) {
+    return (
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            className={cn(
+              'flex size-8 items-center justify-center rounded-md transition-colors',
+              'text-sidebar-foreground outline-none ring-sidebar-ring',
+              'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+              'focus-visible:ring-2',
+              isSectionActive && 'bg-sidebar-accent text-sidebar-accent-foreground font-medium',
+            )}
+          >
+            <section.icon className="size-4 shrink-0" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="right" align="start" className="min-w-44">
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">
+                {section.title}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {section.items.map(item => (
+                <DropdownMenuItem
+                  key={item.path}
+                  onClick={() => { navigate(item.path); closeMobile() }}
+                  className={cn(
+                    'gap-2 cursor-pointer',
+                    pathname === item.path && 'font-medium',
+                  )}
+                >
+                  <item.icon className="size-4 shrink-0 text-muted-foreground" />
+                  {item.title}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    )
+  }
+
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        onClick={() => setOpen(prev => !prev)}
+        tooltip={section.title}
+        isActive={!open && isSectionActive}
+      >
+        <section.icon />
+        <span>{section.title}</span>
+        {open
+          ? <ChevronDown className="ml-auto size-4 shrink-0" />
+          : <ChevronRight className="ml-auto size-4 shrink-0" />
+        }
+      </SidebarMenuButton>
+
+      {open && (
+        <SidebarMenuSub>
+          {section.items.map(item => (
+            <SidebarMenuSubItem key={item.path}>
+              <SidebarMenuSubButton
+                render={<NavLink to={item.path} />}
+                isActive={pathname === item.path}
+                onClick={closeMobile}
+              >
+                <item.icon />
+                <span>{item.title}</span>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          ))}
+        </SidebarMenuSub>
+      )}
+    </SidebarMenuItem>
+  )
+}
+
+export function AppSidebar() {
+  const { pathname } = useLocation()
+  const { isMobile, setOpenMobile } = useSidebar()
+  const closeMobile = () => { if (isMobile) setOpenMobile(false) }
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarHeader className="h-14 flex-row items-center border-b px-4 py-0">
+        <span className="font-semibold text-base tracking-tight group-data-[collapsible=icon]:hidden">
+          Sparktech
+        </span>
+      </SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                render={<NavLink to={navigation.dashboard.path} />}
+                isActive={pathname === navigation.dashboard.path}
+                tooltip={navigation.dashboard.title}
+                onClick={closeMobile}
+              >
+                <navigation.dashboard.icon />
+                <span>{navigation.dashboard.title}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
+
+        {navigation.sections.map((section: NavSection) => (
+          <SidebarGroup key={section.key}>
+            <SidebarMenu>
+              <SectionMenu section={section} />
+            </SidebarMenu>
+          </SidebarGroup>
+        ))}
+      </SidebarContent>
+
+      <SidebarFooter className="border-t p-3">
+        <span className="text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+          v0.1.0
+        </span>
+      </SidebarFooter>
+
+      <SidebarRail />
+    </Sidebar>
+  )
+}

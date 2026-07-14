@@ -1,0 +1,30 @@
+import { mergeTypeDefs } from '@graphql-tools/merge'
+import { authTypeDefs } from './auth'
+import { salesTypeDefs } from './sales'
+import { purchasesTypeDefs } from './purchases'
+import { labourTypeDefs } from './labour'
+import { materialInwardTypeDefs } from './materialInward'
+import { siteExpensesTypeDefs } from './siteExpenses'
+import { inwardChallanTypeDefs } from './inwardChallan'
+import { outwardChallanTypeDefs } from './outwardChallan'
+import { partiesTypeDefs } from './parties'
+import { itemsTypeDefs } from './items'
+import { sitesTypeDefs } from './sites'
+import { gstRatesTypeDefs } from './gstRates'
+import { dashboardTypeDefs } from './dashboard'
+
+export const typeDefs = mergeTypeDefs([
+  authTypeDefs,
+  salesTypeDefs,
+  purchasesTypeDefs,
+  labourTypeDefs,
+  materialInwardTypeDefs,
+  siteExpensesTypeDefs,
+  inwardChallanTypeDefs,
+  outwardChallanTypeDefs,
+  partiesTypeDefs,
+  itemsTypeDefs,
+  sitesTypeDefs,
+  gstRatesTypeDefs,
+  dashboardTypeDefs,
+])
