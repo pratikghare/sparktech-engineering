@@ -35,7 +35,12 @@ import { cn } from '@/lib/utils'
 import type { RowAction, BulkAction } from '@/types/dataTable'
 import { DateRangePicker, type DateRange } from '@/components/dateRangePicker'
 import { Spinner } from '@/components/spinner'
-import { exportToExcel, exportToCsv } from '@/lib/exportData'
+import {
+  exportToExcel, exportToCsv,
+  exportBilledToExcel, exportBilledToCsv,
+  exportBilledByFyToExcel, exportBilledByFyToCsv,
+  type BilledExportRecord,
+} from '@/lib/exportData'
 
 interface DataTableProps<TData extends object> {
   data: TData[]
@@ -50,6 +55,10 @@ interface DataTableProps<TData extends object> {
   isLoading?: boolean
   /** Base file name (no extension) used when exporting via the Actions menu */
   exportFileName?: string
+  /** Use the GST-rate-bucketed export layout (Sales/Purchases bill registers) instead of a flat column dump */
+  billedExport?: boolean
+  /** Label for the grand-total row in the by-FY export, e.g. "Sales" / "Purchases" */
+  billedEntityLabel?: string
 }
 
 export function DataTable<TData extends object>({
@@ -63,6 +72,8 @@ export function DataTable<TData extends object>({
   dateKey,
   isLoading = false,
   exportFileName = 'export',
+  billedExport = false,
+  billedEntityLabel = 'Records',
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = useState('')
@@ -226,15 +237,46 @@ export function DataTable<TData extends object>({
             >
               <Settings2Icon />
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" className="w-auto min-w-44">
-              <DropdownMenuItem onClick={() => exportToExcel(filteredData, columns, exportFileName)}>
+            <DropdownMenuContent side="bottom" align="end" className="w-auto min-w-52">
+              <DropdownMenuItem
+                onClick={() => billedExport
+                  ? exportBilledToExcel(filteredData as unknown as BilledExportRecord[], exportFileName)
+                  : exportToExcel(filteredData, columns, exportFileName)
+                }
+              >
                 <FileSpreadsheetIcon />
                 Export as Excel
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => exportToCsv(filteredData, columns, exportFileName)}>
+              <DropdownMenuItem
+                onClick={() => billedExport
+                  ? exportBilledToCsv(filteredData as unknown as BilledExportRecord[], exportFileName)
+                  : exportToCsv(filteredData, columns, exportFileName)
+                }
+              >
                 <FileTextIcon />
                 Export as CSV
               </DropdownMenuItem>
+              {billedExport && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => exportBilledByFyToExcel(
+                      filteredData as unknown as BilledExportRecord[], `${exportFileName}-by-fy`, billedEntityLabel,
+                    )}
+                  >
+                    <FileSpreadsheetIcon />
+                    Export as Excel (by FY)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => exportBilledByFyToCsv(
+                      filteredData as unknown as BilledExportRecord[], `${exportFileName}-by-fy`, billedEntityLabel,
+                    )}
+                  >
+                    <FileTextIcon />
+                    Export as CSV (by FY)
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
           {toolbar}

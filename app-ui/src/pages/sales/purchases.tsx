@@ -67,6 +67,8 @@ export default function Purchases() {
         dateKey="date"
         defaultPageSize={20}
         exportFileName="purchases"
+        billedExport
+        billedEntityLabel="Purchases"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

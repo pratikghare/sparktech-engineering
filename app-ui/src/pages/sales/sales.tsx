@@ -66,6 +66,8 @@ export default function Sales() {
         dateKey="date"
         defaultPageSize={20}
         exportFileName="sales"
+        billedExport
+        billedEntityLabel="Sales"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>
