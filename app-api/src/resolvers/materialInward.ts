@@ -1,5 +1,5 @@
 import { pool } from '../db/pool'
-import { RowDataPacket, ResultSetHeader, resolvePartyId } from '../db/helpers'
+import { RowDataPacket, ResultSetHeader, resolvePartyId, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
 import { requireAuth, type GqlContext } from '../auth'
 
@@ -7,18 +7,82 @@ const SELECT_MATERIAL = `
   SELECT id, in_date AS date, party_name AS partyName, description, qty, unit, rate, payment, site_name AS siteName
   FROM material_inward
 `
+const COUNT_MATERIAL = 'SELECT COUNT(*) AS total FROM material_inward'
 
 function mapRow(r: any) {
   return { ...r, date: fromDbDate(r.date) }
 }
 
+const SEARCH_COLUMNS = ['party_name', 'description', 'site_name']
+
+const MATERIAL_SORT_MAP: Record<string, string> = {
+  date: 'in_date',
+  partyName: 'party_name',
+  description: 'description',
+  qty: 'qty',
+  unit: 'unit',
+  rate: 'rate',
+  payment: 'payment',
+  siteName: 'site_name',
+}
+const MATERIAL_DEFAULT_SORT = 'in_date DESC'
+
+interface MaterialFilterArgs {
+  search?: string
+  siteName?: string
+  dateFrom?: string
+  dateTo?: string
+}
+
+export function buildMaterialInwardWhere({ search, siteName, dateFrom, dateTo }: MaterialFilterArgs) {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (siteName) { where.push('site_name = ?'); params.push(siteName) }
+  if (dateFrom) { where.push('in_date >= ?'); params.push(dateFrom) }
+  if (dateTo) { where.push('in_date <= ?'); params.push(dateTo) }
+  if (search) { const s = likeSearch(SEARCH_COLUMNS, search); where.push(s.clause); params.push(...s.params) }
+  return { where, params }
+}
+
+export async function fetchAllMaterialInwardForExport(
+  args: MaterialFilterArgs & { sortBy?: string; sortDir?: 'ASC' | 'DESC' },
+) {
+  const { where, params } = buildMaterialInwardWhere(args)
+  const orderExpr = args.sortBy && MATERIAL_SORT_MAP[args.sortBy]
+    ? `${MATERIAL_SORT_MAP[args.sortBy]} ${args.sortDir === 'ASC' ? 'ASC' : 'DESC'}`
+    : MATERIAL_DEFAULT_SORT
+  const whereClause = where.length ? ` WHERE ${where.join(' AND ')}` : ''
+  const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_MATERIAL}${whereClause} ORDER BY ${orderExpr}`, params)
+  return rows.map(mapRow)
+}
+
 export const materialInwardResolvers = {
   Query: {
-    async materialInward(_: unknown, { siteName }: { siteName?: string }, ctx: GqlContext) {
+    async materialInward(
+      _: unknown,
+      { page, pageSize, search, sortBy, sortDir, siteName, dateFrom, dateTo }:
+        { page?: number; pageSize?: number; search?: string; sortBy?: string; sortDir?: 'ASC' | 'DESC'; siteName?: string; dateFrom?: string; dateTo?: string },
+      ctx: GqlContext,
+    ) {
       requireAuth(ctx)
-      const where = siteName ? ' WHERE site_name = ?' : ''
-      const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_MATERIAL}${where} ORDER BY in_date DESC`, siteName ? [siteName] : [])
-      return rows.map(mapRow)
+      const { where, params } = buildMaterialInwardWhere({ search, siteName, dateFrom, dateTo })
+      const { items, totalCount, page: p, pageSize: ps, totalPages } = await paginate<RowDataPacket>(pool, {
+        baseSelect: SELECT_MATERIAL,
+        countSelect: COUNT_MATERIAL,
+        where, params,
+        sortMap: MATERIAL_SORT_MAP,
+        defaultSort: MATERIAL_DEFAULT_SORT,
+        sortBy, sortDir, page, pageSize,
+      })
+      return {
+        items: items.map(mapRow),
+        pageInfo: { page: p, pageSize: ps, totalCount, totalPages },
+      }
+    },
+    async materialInwardNextId(_: unknown, __: unknown, ctx: GqlContext) {
+      requireAuth(ctx)
+      const [rows] = await pool.query<RowDataPacket[]>('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM material_inward')
+      return rows[0].nextId
     },
   },
 

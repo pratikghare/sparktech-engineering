@@ -17,15 +17,35 @@ export const ME = gql`
   }
 `
 
+// ── Pagination ───────────────────────────────────────────────────────
+
+export const PAGE_INFO_FIELDS = gql`
+  fragment PageInfoFields on PageInfo {
+    page pageSize totalCount totalPages
+  }
+`
+
 // ── Sales ─────────────────────────────────────────────────────────────
 
 export const SALES = gql`
-  query Sales($fyYear: String, $search: String) {
-    sales(fyYear: $fyYear, search: $search) {
-      id billNo date partyName gstin hsnSac
-      taxableAmount cgst sgst igst totalAmount gstRate fyYear
+  query Sales($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection, $fyYear: String, $dateFrom: String, $dateTo: String) {
+    sales(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir, fyYear: $fyYear, dateFrom: $dateFrom, dateTo: $dateTo) {
+      items {
+        id billNo date partyName gstin hsnSac
+        taxableAmount cgst sgst igst totalAmount gstRate fyYear
+      }
+      pageInfo { ...PageInfoFields }
     }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const SALES_FY_YEARS = gql`
+  query SalesFyYears { salesFyYears }
+`
+
+export const SALES_NEXT_ID = gql`
+  query SalesNextId { salesNextId }
 `
 
 export const CREATE_SALE = gql`
@@ -57,12 +77,24 @@ export const DELETE_SALES = gql`
 // ── Purchases ─────────────────────────────────────────────────────────
 
 export const PURCHASES = gql`
-  query Purchases($fyYear: String, $search: String) {
-    purchases(fyYear: $fyYear, search: $search) {
-      id billNo date partyName gstin hsnSac
-      taxableAmount cgst sgst igst totalAmount gstRate fyYear
+  query Purchases($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection, $fyYear: String, $dateFrom: String, $dateTo: String) {
+    purchases(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir, fyYear: $fyYear, dateFrom: $dateFrom, dateTo: $dateTo) {
+      items {
+        id billNo date partyName gstin hsnSac
+        taxableAmount cgst sgst igst totalAmount gstRate fyYear
+      }
+      pageInfo { ...PageInfoFields }
     }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const PURCHASES_FY_YEARS = gql`
+  query PurchasesFyYears { purchasesFyYears }
+`
+
+export const PURCHASES_NEXT_ID = gql`
+  query PurchasesNextId { purchasesNextId }
 `
 
 export const CREATE_PURCHASE = gql`
@@ -94,11 +126,19 @@ export const DELETE_PURCHASES = gql`
 // ── Labour ────────────────────────────────────────────────────────────
 
 export const LABOUR_PAYMENTS = gql`
-  query LabourPayments($siteName: String) {
-    labourPayments(siteName: $siteName) {
-      id date labour noOfLabour work ratePerDay payment siteName
+  query LabourPayments($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection, $siteName: String, $dateFrom: String, $dateTo: String) {
+    labourPayments(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir, siteName: $siteName, dateFrom: $dateFrom, dateTo: $dateTo) {
+      items {
+        id date labour noOfLabour work ratePerDay payment siteName
+      }
+      pageInfo { ...PageInfoFields }
     }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const LABOUR_NEXT_ID = gql`
+  query LabourNextId { labourNextId }
 `
 
 export const CREATE_LABOUR = gql`
@@ -128,11 +168,19 @@ export const DELETE_LABOURS = gql`
 // ── Material Inward ───────────────────────────────────────────────────
 
 export const MATERIAL_INWARD = gql`
-  query MaterialInward($siteName: String) {
-    materialInward(siteName: $siteName) {
-      id date partyName description qty unit rate payment siteName
+  query MaterialInward($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection, $siteName: String, $dateFrom: String, $dateTo: String) {
+    materialInward(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir, siteName: $siteName, dateFrom: $dateFrom, dateTo: $dateTo) {
+      items {
+        id date partyName description qty unit rate payment siteName
+      }
+      pageInfo { ...PageInfoFields }
     }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const MATERIAL_INWARD_NEXT_ID = gql`
+  query MaterialInwardNextId { materialInwardNextId }
 `
 
 export const CREATE_MATERIAL_INWARD = gql`
@@ -162,11 +210,19 @@ export const DELETE_MATERIAL_INWARDS = gql`
 // ── Site Expenses ─────────────────────────────────────────────────────
 
 export const SITE_EXPENSES = gql`
-  query SiteExpenses($siteName: String) {
-    siteExpenses(siteName: $siteName) {
-      id date partyName item qty payment gstInvoice siteName
+  query SiteExpenses($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection, $siteName: String, $dateFrom: String, $dateTo: String) {
+    siteExpenses(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir, siteName: $siteName, dateFrom: $dateFrom, dateTo: $dateTo) {
+      items {
+        id date partyName item qty payment gstInvoice siteName
+      }
+      pageInfo { ...PageInfoFields }
     }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const SITE_EXPENSES_NEXT_ID = gql`
+  query SiteExpensesNextId { siteExpensesNextId }
 `
 
 export const CREATE_SITE_EXPENSE = gql`
@@ -230,12 +286,26 @@ export const DELETE_INWARD_CHALLANS = gql`
 // ── Outward Challan ───────────────────────────────────────────────────
 
 export const OUTWARD_CHALLANS = gql`
-  query OutwardChallans($partyName: String, $dateFrom: String, $dateTo: String) {
-    outwardChallans(partyName: $partyName, dateFrom: $dateFrom, dateTo: $dateTo) {
-      id challanNo date description qty thickness partyName
-      inputWtPerPc totalWt rate total
+  query OutwardChallans(
+    $page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection,
+    $partyName: String, $dateFrom: String, $dateTo: String,
+  ) {
+    outwardChallans(
+      page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir,
+      partyName: $partyName, dateFrom: $dateFrom, dateTo: $dateTo,
+    ) {
+      items {
+        id challanNo date description qty thickness partyName
+        inputWtPerPc totalWt rate total
+      }
+      pageInfo { ...PageInfoFields }
     }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const OUTWARD_NEXT_CHALLAN_NO = gql`
+  query OutwardNextChallanNo { outwardNextChallanNo }
 `
 
 export const CREATE_OUTWARD_CHALLAN = gql`
@@ -267,9 +337,17 @@ export const DELETE_OUTWARD_CHALLANS = gql`
 // ── Parties ───────────────────────────────────────────────────────────
 
 export const PARTIES = gql`
-  query Parties($search: String) {
-    parties(search: $search) { id name gstin }
+  query Parties($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection) {
+    parties(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir) {
+      items { id name gstin }
+      pageInfo { ...PageInfoFields }
+    }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const PARTIES_NEXT_ID = gql`
+  query PartiesNextId { partiesNextId }
 `
 
 export const CREATE_PARTY = gql`
@@ -291,9 +369,17 @@ export const DELETE_PARTY = gql`
 // ── Items ─────────────────────────────────────────────────────────────
 
 export const ITEMS = gql`
-  query Items($category: String) {
-    items(category: $category) { id name category }
+  query Items($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection, $category: String) {
+    items(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir, category: $category) {
+      items { id name category }
+      pageInfo { ...PageInfoFields }
+    }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const ITEMS_NEXT_ID = gql`
+  query ItemsNextId { itemsNextId }
 `
 
 export const CREATE_ITEM = gql`
@@ -315,7 +401,17 @@ export const DELETE_ITEM = gql`
 // ── Sites ─────────────────────────────────────────────────────────────
 
 export const SITES = gql`
-  query Sites { sites { id name } }
+  query Sites($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection) {
+    sites(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir) {
+      items { id name }
+      pageInfo { ...PageInfoFields }
+    }
+  }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const SITES_NEXT_ID = gql`
+  query SitesNextId { sitesNextId }
 `
 
 export const CREATE_SITE = gql`
@@ -337,9 +433,17 @@ export const DELETE_SITE = gql`
 // ── GST Rates ─────────────────────────────────────────────────────────
 
 export const GST_RATES = gql`
-  query GstRates {
-    gstRates { id rate type cgstRate sgstRate igstRate }
+  query GstRates($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection) {
+    gstRates(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir) {
+      items { id rate type cgstRate sgstRate igstRate }
+      pageInfo { ...PageInfoFields }
+    }
   }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const GST_RATES_NEXT_ID = gql`
+  query GstRatesNextId { gstRatesNextId }
 `
 
 export const CREATE_GST_RATE = gql`

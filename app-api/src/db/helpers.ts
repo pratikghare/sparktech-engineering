@@ -24,4 +24,59 @@ export function likeSearch(columns: string[], q: string): { clause: string; para
   return { clause, params: columns.map(() => like) }
 }
 
+export interface PaginateArgs {
+  /** SELECT ... FROM ... [JOIN ...] — no WHERE/ORDER BY/LIMIT */
+  baseSelect: string
+  /** SELECT COUNT(*) AS total FROM ... [same JOINs as baseSelect] — no WHERE */
+  countSelect: string
+  /** Parameterized WHERE fragments (already using '?'), ANDed together */
+  where: string[]
+  /** Params matching `where`, in order */
+  params: unknown[]
+  /** Logical sortBy field name -> real 'table.column' SQL expression */
+  sortMap: Record<string, string>
+  /** Used when sortBy is absent or not in sortMap, e.g. 's.bill_date DESC' */
+  defaultSort: string
+  sortBy?: string | null
+  sortDir?: 'ASC' | 'DESC' | null
+  page?: number | null
+  pageSize?: number | null
+}
+
+export interface PageResult<T> {
+  items: T[]
+  totalCount: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export async function paginate<T extends RowDataPacket>(pool: Pool, args: PaginateArgs): Promise<PageResult<T>> {
+  const page = Math.max(1, args.page ?? 1)
+  const pageSize = Math.min(100, Math.max(1, args.pageSize ?? 20))
+  const offset = (page - 1) * pageSize
+
+  const whereClause = args.where.length ? ` WHERE ${args.where.join(' AND ')}` : ''
+  const orderExpr =
+    args.sortBy && args.sortMap[args.sortBy]
+      ? `${args.sortMap[args.sortBy]} ${args.sortDir === 'ASC' ? 'ASC' : 'DESC'}`
+      : args.defaultSort
+
+  const [countRows] = await pool.query<RowDataPacket[]>(`${args.countSelect}${whereClause}`, args.params)
+  const totalCount = countRows[0]?.total ?? 0
+
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `${args.baseSelect}${whereClause} ORDER BY ${orderExpr} LIMIT ? OFFSET ?`,
+    [...args.params, pageSize, offset],
+  )
+
+  return {
+    items: rows as T[],
+    totalCount,
+    page,
+    pageSize,
+    totalPages: Math.ceil(totalCount / pageSize) || 1,
+  }
+}
+
 export type { RowDataPacket, ResultSetHeader }

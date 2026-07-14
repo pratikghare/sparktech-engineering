@@ -1,24 +1,29 @@
 import { useMemo, useState } from 'react'
-import { PencilIcon, Trash2Icon, DownloadIcon } from 'lucide-react'
+import { PencilIcon, Trash2Icon } from 'lucide-react'
 import { useQuery, useMutation } from '@apollo/client/react'
-import { DataTable } from '@/components/dataTable'
+import { DataTable, type PageInfo } from '@/components/dataTable'
 import { partiesColumns, type PartyRecord } from '@/config/columns/partiesColumns'
 import { PartyForm } from '@/components/forms/partyForm'
 import { Button } from '@/components/ui/button'
-import { PARTIES, CREATE_PARTY, UPDATE_PARTY, DELETE_PARTY } from '@/graphql/documents'
+import { useServerTable } from '@/hooks/useServerTable'
+import { PARTIES, PARTIES_NEXT_ID, CREATE_PARTY, UPDATE_PARTY, DELETE_PARTY } from '@/graphql/documents'
 
 export default function Parties() {
-  const { data, loading } = useQuery<{ parties: PartyRecord[] }>(PARTIES)
-  const [createParty] = useMutation(CREATE_PARTY, { refetchQueries: [{ query: PARTIES }] })
-  const [updateParty] = useMutation(UPDATE_PARTY, { refetchQueries: [{ query: PARTIES }] })
-  const [deleteParty] = useMutation(DELETE_PARTY, { refetchQueries: [{ query: PARTIES }] })
+  const { variables, tableProps } = useServerTable({ defaultPageSize: 20 })
+  const { data, loading } = useQuery<{ parties: { items: PartyRecord[]; pageInfo: PageInfo } }>(PARTIES, { variables, notifyOnNetworkStatusChange: true })
+  const { data: nextIdData } = useQuery<{ partiesNextId: number }>(PARTIES_NEXT_ID)
+
+  const [createParty] = useMutation(CREATE_PARTY, { refetchQueries: [{ query: PARTIES, variables }] })
+  const [updateParty] = useMutation(UPDATE_PARTY, { refetchQueries: [{ query: PARTIES, variables }] })
+  const [deleteParty] = useMutation(DELETE_PARTY, { refetchQueries: [{ query: PARTIES, variables }] })
 
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add')
   const [editRow, setEditRow] = useState<PartyRecord | null>(null)
 
-  const tableData: PartyRecord[] = data?.parties ?? []
-  const nextId = useMemo(() => Math.max(0, ...tableData.map(r => r.id)) + 1, [tableData])
+  const tableData: PartyRecord[] = data?.parties.items ?? []
+  const pageInfo = data?.parties.pageInfo
+  const nextId = nextIdData?.partiesNextId ?? 1
 
   const rowActions = useMemo(() => [
     {
@@ -31,10 +36,6 @@ export default function Parties() {
       variant: 'destructive' as const, separator: true,
     },
   ], [deleteParty])
-
-  const bulkActions = useMemo(() => [
-    { label: 'Export', icon: <DownloadIcon />, onClick: (rows: PartyRecord[]) => console.log('export', rows.length) },
-  ], [])
 
   async function handleSave(record: PartyRecord) {
     const { id, ...input } = record
@@ -51,10 +52,11 @@ export default function Parties() {
         data={tableData}
         columns={partiesColumns}
         rowActions={rowActions}
-        bulkActions={bulkActions}
         searchable
-        defaultPageSize={20}
-        exportFileName="parties"
+        pageInfo={pageInfo}
+        {...tableProps}
+        exportEndpoint="/parties"
+        exportParams={{ search: variables.search, sortBy: variables.sortBy, sortDir: variables.sortDir }}
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

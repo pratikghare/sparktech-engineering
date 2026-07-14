@@ -8,8 +8,20 @@ export const sitesTypeDefs = `#graphql
     name: String!
   }
 
+  type SitePage {
+    items: [Site!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    sites: [Site!]!
+    sites(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+    ): SitePage!
+    sitesNextId: Int!
   }
 
   type Mutation {

@@ -1,5 +1,5 @@
 import { pool } from '../db/pool'
-import { RowDataPacket, ResultSetHeader, resolvePartyId } from '../db/helpers'
+import { RowDataPacket, ResultSetHeader, resolvePartyId, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
 import { requireAuth, type GqlContext } from '../auth'
 
@@ -8,6 +8,7 @@ const SELECT_OUTWARD = `
          input_wt_per_pc AS inputWtPerPc, total_wt AS totalWt, rate, total
   FROM outward_challan
 `
+const COUNT_OUTWARD = 'SELECT COUNT(*) AS total FROM outward_challan'
 
 function mapRow(r: any) {
   return { ...r, challanNo: String(r.challanNo), date: fromDbDate(r.date) }
@@ -20,22 +21,77 @@ async function nextChallanNo(): Promise<number> {
   return (rows[0]?.maxChallan ?? 0) + 1
 }
 
+const SEARCH_COLUMNS = ['challan_no', 'description', 'party_name']
+
+const OUTWARD_SORT_MAP: Record<string, string> = {
+  challanNo: 'CAST(challan_no AS UNSIGNED)',
+  date: 'out_date',
+  description: 'description',
+  qty: 'qty',
+  thickness: 'thickness',
+  partyName: 'party_name',
+  inputWtPerPc: 'input_wt_per_pc',
+  totalWt: 'total_wt',
+  rate: 'rate',
+  total: 'total',
+}
+const OUTWARD_DEFAULT_SORT = 'out_date DESC'
+
+interface OutwardFilterArgs {
+  search?: string
+  partyName?: string
+  dateFrom?: string
+  dateTo?: string
+}
+
+export function buildOutwardChallanWhere({ search, partyName, dateFrom, dateTo }: OutwardFilterArgs) {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (partyName) { where.push('party_name = ?'); params.push(partyName) }
+  if (dateFrom) { where.push('out_date >= ?'); params.push(dateFrom) }
+  if (dateTo) { where.push('out_date <= ?'); params.push(dateTo) }
+  if (search) { const s = likeSearch(SEARCH_COLUMNS, search); where.push(s.clause); params.push(...s.params) }
+  return { where, params }
+}
+
+export async function fetchAllOutwardChallanForExport(
+  args: OutwardFilterArgs & { sortBy?: string; sortDir?: 'ASC' | 'DESC' },
+) {
+  const { where, params } = buildOutwardChallanWhere(args)
+  const orderExpr = args.sortBy && OUTWARD_SORT_MAP[args.sortBy]
+    ? `${OUTWARD_SORT_MAP[args.sortBy]} ${args.sortDir === 'ASC' ? 'ASC' : 'DESC'}`
+    : OUTWARD_DEFAULT_SORT
+  const whereClause = where.length ? ` WHERE ${where.join(' AND ')}` : ''
+  const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_OUTWARD}${whereClause} ORDER BY ${orderExpr}`, params)
+  return rows.map(mapRow)
+}
+
 export const outwardChallanResolvers = {
   Query: {
     async outwardChallans(
       _: unknown,
-      { partyName, dateFrom, dateTo }: { partyName?: string; dateFrom?: string; dateTo?: string },
+      { page, pageSize, search, sortBy, sortDir, partyName, dateFrom, dateTo }:
+        { page?: number; pageSize?: number; search?: string; sortBy?: string; sortDir?: 'ASC' | 'DESC'; partyName?: string; dateFrom?: string; dateTo?: string },
       ctx: GqlContext,
     ) {
       requireAuth(ctx)
-      const where: string[] = []
-      const params: unknown[] = []
-      if (partyName) { where.push('party_name = ?'); params.push(partyName) }
-      if (dateFrom) { where.push('out_date >= ?'); params.push(dateFrom) }
-      if (dateTo) { where.push('out_date <= ?'); params.push(dateTo) }
-      const sql = SELECT_OUTWARD + (where.length ? ` WHERE ${where.join(' AND ')}` : '') + ' ORDER BY out_date DESC'
-      const [rows] = await pool.query<RowDataPacket[]>(sql, params)
-      return rows.map(mapRow)
+      const { where, params } = buildOutwardChallanWhere({ search, partyName, dateFrom, dateTo })
+      const { items, totalCount, page: p, pageSize: ps, totalPages } = await paginate<RowDataPacket>(pool, {
+        baseSelect: SELECT_OUTWARD,
+        countSelect: COUNT_OUTWARD,
+        where, params,
+        sortMap: OUTWARD_SORT_MAP,
+        defaultSort: OUTWARD_DEFAULT_SORT,
+        sortBy, sortDir, page, pageSize,
+      })
+      return {
+        items: items.map(mapRow),
+        pageInfo: { page: p, pageSize: ps, totalCount, totalPages },
+      }
+    },
+    async outwardNextChallanNo(_: unknown, __: unknown, ctx: GqlContext) {
+      requireAuth(ctx)
+      return nextChallanNo()
     },
   },
 

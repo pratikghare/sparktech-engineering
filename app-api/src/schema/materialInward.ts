@@ -22,8 +22,23 @@ export const materialInwardTypeDefs = `#graphql
     siteName: String
   }
 
+  type MaterialInwardPage {
+    items: [MaterialInward!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    materialInward(siteName: String): [MaterialInward!]!
+    materialInward(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+      siteName: String
+      dateFrom: String
+      dateTo: String
+    ): MaterialInwardPage!
+    materialInwardNextId: Int!
   }
 
   type Mutation {

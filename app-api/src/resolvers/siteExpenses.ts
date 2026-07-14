@@ -1,5 +1,5 @@
 import { pool } from '../db/pool'
-import { RowDataPacket, ResultSetHeader, resolvePartyId } from '../db/helpers'
+import { RowDataPacket, ResultSetHeader, resolvePartyId, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
 import { requireAuth, type GqlContext } from '../auth'
 
@@ -8,18 +8,81 @@ const SELECT_SITE_EXPENSE = `
          gst_invoice AS gstInvoice, site_name AS siteName
   FROM site_expenses
 `
+const COUNT_SITE_EXPENSE = 'SELECT COUNT(*) AS total FROM site_expenses'
 
 function mapRow(r: any) {
   return { ...r, date: fromDbDate(r.date) }
 }
 
+const SEARCH_COLUMNS = ['party_name', 'item', 'gst_invoice', 'site_name']
+
+const SITE_EXPENSE_SORT_MAP: Record<string, string> = {
+  date: 'exp_date',
+  partyName: 'party_name',
+  item: 'item',
+  qty: 'qty',
+  payment: 'payment',
+  gstInvoice: 'gst_invoice',
+  siteName: 'site_name',
+}
+const SITE_EXPENSE_DEFAULT_SORT = 'exp_date DESC'
+
+interface SiteExpenseFilterArgs {
+  search?: string
+  siteName?: string
+  dateFrom?: string
+  dateTo?: string
+}
+
+export function buildSiteExpensesWhere({ search, siteName, dateFrom, dateTo }: SiteExpenseFilterArgs) {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (siteName) { where.push('site_name = ?'); params.push(siteName) }
+  if (dateFrom) { where.push('exp_date >= ?'); params.push(dateFrom) }
+  if (dateTo) { where.push('exp_date <= ?'); params.push(dateTo) }
+  if (search) { const s = likeSearch(SEARCH_COLUMNS, search); where.push(s.clause); params.push(...s.params) }
+  return { where, params }
+}
+
+export async function fetchAllSiteExpensesForExport(
+  args: SiteExpenseFilterArgs & { sortBy?: string; sortDir?: 'ASC' | 'DESC' },
+) {
+  const { where, params } = buildSiteExpensesWhere(args)
+  const orderExpr = args.sortBy && SITE_EXPENSE_SORT_MAP[args.sortBy]
+    ? `${SITE_EXPENSE_SORT_MAP[args.sortBy]} ${args.sortDir === 'ASC' ? 'ASC' : 'DESC'}`
+    : SITE_EXPENSE_DEFAULT_SORT
+  const whereClause = where.length ? ` WHERE ${where.join(' AND ')}` : ''
+  const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_SITE_EXPENSE}${whereClause} ORDER BY ${orderExpr}`, params)
+  return rows.map(mapRow)
+}
+
 export const siteExpensesResolvers = {
   Query: {
-    async siteExpenses(_: unknown, { siteName }: { siteName?: string }, ctx: GqlContext) {
+    async siteExpenses(
+      _: unknown,
+      { page, pageSize, search, sortBy, sortDir, siteName, dateFrom, dateTo }:
+        { page?: number; pageSize?: number; search?: string; sortBy?: string; sortDir?: 'ASC' | 'DESC'; siteName?: string; dateFrom?: string; dateTo?: string },
+      ctx: GqlContext,
+    ) {
       requireAuth(ctx)
-      const where = siteName ? ' WHERE site_name = ?' : ''
-      const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_SITE_EXPENSE}${where} ORDER BY exp_date DESC`, siteName ? [siteName] : [])
-      return rows.map(mapRow)
+      const { where, params } = buildSiteExpensesWhere({ search, siteName, dateFrom, dateTo })
+      const { items, totalCount, page: p, pageSize: ps, totalPages } = await paginate<RowDataPacket>(pool, {
+        baseSelect: SELECT_SITE_EXPENSE,
+        countSelect: COUNT_SITE_EXPENSE,
+        where, params,
+        sortMap: SITE_EXPENSE_SORT_MAP,
+        defaultSort: SITE_EXPENSE_DEFAULT_SORT,
+        sortBy, sortDir, page, pageSize,
+      })
+      return {
+        items: items.map(mapRow),
+        pageInfo: { page: p, pageSize: ps, totalCount, totalPages },
+      }
+    },
+    async siteExpensesNextId(_: unknown, __: unknown, ctx: GqlContext) {
+      requireAuth(ctx)
+      const [rows] = await pool.query<RowDataPacket[]>('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM site_expenses')
+      return rows[0].nextId
     },
   },
 

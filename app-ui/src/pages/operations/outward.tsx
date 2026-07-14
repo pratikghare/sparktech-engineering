@@ -1,26 +1,33 @@
 import { useMemo, useState } from 'react'
-import { EyeIcon, PencilIcon, Trash2Icon, DownloadIcon, PrinterIcon } from 'lucide-react'
+import { EyeIcon, PencilIcon, Trash2Icon, PrinterIcon } from 'lucide-react'
 import { useQuery, useMutation } from '@apollo/client/react'
-import { DataTable } from '@/components/dataTable'
+import { DataTable, type PageInfo } from '@/components/dataTable'
 import { outwardChallanColumns, type OutwardChallanRecord } from '@/config/columns/outwardChallanColumns'
 import { OutwardChallanForm } from '@/components/forms/outwardChallanForm'
 import { Button } from '@/components/ui/button'
-import { OUTWARD_CHALLANS, CREATE_OUTWARD_CHALLAN, UPDATE_OUTWARD_CHALLAN, DELETE_OUTWARD_CHALLAN, DELETE_OUTWARD_CHALLANS } from '@/graphql/documents'
+import { useServerTable } from '@/hooks/useServerTable'
+import { OUTWARD_CHALLANS, OUTWARD_NEXT_CHALLAN_NO, CREATE_OUTWARD_CHALLAN, UPDATE_OUTWARD_CHALLAN, DELETE_OUTWARD_CHALLAN, DELETE_OUTWARD_CHALLANS } from '@/graphql/documents'
 
 export default function Outward() {
-  const { data, loading } = useQuery<{ outwardChallans: OutwardChallanRecord[] }>(OUTWARD_CHALLANS)
-  const [createOutwardChallan] = useMutation(CREATE_OUTWARD_CHALLAN, { refetchQueries: [{ query: OUTWARD_CHALLANS }] })
-  const [updateOutwardChallan] = useMutation(UPDATE_OUTWARD_CHALLAN, { refetchQueries: [{ query: OUTWARD_CHALLANS }] })
-  const [deleteOutwardChallan] = useMutation(DELETE_OUTWARD_CHALLAN, { refetchQueries: [{ query: OUTWARD_CHALLANS }] })
-  const [deleteOutwardChallans] = useMutation(DELETE_OUTWARD_CHALLANS, { refetchQueries: [{ query: OUTWARD_CHALLANS }] })
+  const { variables, tableProps } = useServerTable({ defaultPageSize: 20 })
+  const { data, loading } = useQuery<{ outwardChallans: { items: OutwardChallanRecord[]; pageInfo: PageInfo } }>(OUTWARD_CHALLANS, { variables, notifyOnNetworkStatusChange: true })
+  const { data: nextChallanData } = useQuery<{ outwardNextChallanNo: number }>(OUTWARD_NEXT_CHALLAN_NO)
+
+  const [createOutwardChallan] = useMutation(CREATE_OUTWARD_CHALLAN, { refetchQueries: [{ query: OUTWARD_CHALLANS, variables }] })
+  const [updateOutwardChallan] = useMutation(UPDATE_OUTWARD_CHALLAN, { refetchQueries: [{ query: OUTWARD_CHALLANS, variables }] })
+  const [deleteOutwardChallan] = useMutation(DELETE_OUTWARD_CHALLAN, { refetchQueries: [{ query: OUTWARD_CHALLANS, variables }] })
+  const [deleteOutwardChallans] = useMutation(DELETE_OUTWARD_CHALLANS, { refetchQueries: [{ query: OUTWARD_CHALLANS, variables }] })
 
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'add' | 'edit' | 'view'>('add')
   const [editRow, setEditRow] = useState<OutwardChallanRecord | null>(null)
 
-  const tableData: OutwardChallanRecord[] = data?.outwardChallans ?? []
-  const nextId = useMemo(() => Math.max(0, ...tableData.map(r => r.id)) + 1, [tableData])
-  const nextChallanNo = useMemo(() => Math.max(0, ...tableData.map(r => Number(r.challanNo) || 0)) + 1, [tableData])
+  const tableData: OutwardChallanRecord[] = data?.outwardChallans.items ?? []
+  const pageInfo = data?.outwardChallans.pageInfo
+  // id itself is DB auto_increment and stripped before the create mutation below —
+  // this placeholder only satisfies the form's local record shape.
+  const nextId = 0
+  const nextChallanNo = nextChallanData?.outwardNextChallanNo ?? 1
 
   const rowActions = useMemo(() => [
     {
@@ -40,7 +47,6 @@ export default function Outward() {
   ], [deleteOutwardChallan])
 
   const bulkActions = useMemo(() => [
-    { label: 'Export', icon: <DownloadIcon />, onClick: (rows: OutwardChallanRecord[]) => console.log('export', rows.length, 'rows') },
     {
       label: 'Delete', icon: <Trash2Icon />,
       onClick: (rows: OutwardChallanRecord[]) => deleteOutwardChallans({ variables: { ids: rows.map(r => r.id) } }),
@@ -66,8 +72,13 @@ export default function Outward() {
         bulkActions={bulkActions}
         searchable
         dateKey="date"
-        defaultPageSize={20}
-        exportFileName="outward-challans"
+        pageInfo={pageInfo}
+        {...tableProps}
+        exportEndpoint="/outward-challans"
+        exportParams={{
+          search: variables.search, sortBy: variables.sortBy, sortDir: variables.sortDir,
+          dateFrom: variables.dateFrom, dateTo: variables.dateTo,
+        }}
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

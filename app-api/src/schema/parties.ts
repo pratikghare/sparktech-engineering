@@ -10,8 +10,20 @@ export const partiesTypeDefs = `#graphql
     gstin: String
   }
 
+  type PartyPage {
+    items: [Party!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    parties(search: String): [Party!]!
+    parties(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+    ): PartyPage!
+    partiesNextId: Int!
   }
 
   type Mutation {

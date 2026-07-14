@@ -10,8 +10,21 @@ export const itemsTypeDefs = `#graphql
     category: String!
   }
 
+  type ItemPage {
+    items: [Item!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    items(category: String): [Item!]!
+    items(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+      category: String
+    ): ItemPage!
+    itemsNextId: Int!
   }
 
   type Mutation {

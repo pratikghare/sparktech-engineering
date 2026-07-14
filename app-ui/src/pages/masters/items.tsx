@@ -1,24 +1,29 @@
 import { useMemo, useState } from 'react'
-import { PencilIcon, Trash2Icon, DownloadIcon } from 'lucide-react'
+import { PencilIcon, Trash2Icon } from 'lucide-react'
 import { useQuery, useMutation } from '@apollo/client/react'
-import { DataTable } from '@/components/dataTable'
+import { DataTable, type PageInfo } from '@/components/dataTable'
 import { itemsColumns, type ItemRecord } from '@/config/columns/itemsColumns'
 import { ItemForm } from '@/components/forms/itemForm'
 import { Button } from '@/components/ui/button'
-import { ITEMS, CREATE_ITEM, UPDATE_ITEM, DELETE_ITEM } from '@/graphql/documents'
+import { useServerTable } from '@/hooks/useServerTable'
+import { ITEMS, ITEMS_NEXT_ID, CREATE_ITEM, UPDATE_ITEM, DELETE_ITEM } from '@/graphql/documents'
 
 export default function Items() {
-  const { data, loading } = useQuery<{ items: ItemRecord[] }>(ITEMS)
-  const [createItem] = useMutation(CREATE_ITEM, { refetchQueries: [{ query: ITEMS }] })
-  const [updateItem] = useMutation(UPDATE_ITEM, { refetchQueries: [{ query: ITEMS }] })
-  const [deleteItem] = useMutation(DELETE_ITEM, { refetchQueries: [{ query: ITEMS }] })
+  const { variables, tableProps } = useServerTable({ defaultPageSize: 20 })
+  const { data, loading } = useQuery<{ items: { items: ItemRecord[]; pageInfo: PageInfo } }>(ITEMS, { variables, notifyOnNetworkStatusChange: true })
+  const { data: nextIdData } = useQuery<{ itemsNextId: number }>(ITEMS_NEXT_ID)
+
+  const [createItem] = useMutation(CREATE_ITEM, { refetchQueries: [{ query: ITEMS, variables }] })
+  const [updateItem] = useMutation(UPDATE_ITEM, { refetchQueries: [{ query: ITEMS, variables }] })
+  const [deleteItem] = useMutation(DELETE_ITEM, { refetchQueries: [{ query: ITEMS, variables }] })
 
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add')
   const [editRow, setEditRow] = useState<ItemRecord | null>(null)
 
-  const tableData: ItemRecord[] = data?.items ?? []
-  const nextId = useMemo(() => Math.max(0, ...tableData.map(r => r.id)) + 1, [tableData])
+  const tableData: ItemRecord[] = data?.items.items ?? []
+  const pageInfo = data?.items.pageInfo
+  const nextId = nextIdData?.itemsNextId ?? 1
 
   const rowActions = useMemo(() => [
     {
@@ -31,10 +36,6 @@ export default function Items() {
       variant: 'destructive' as const, separator: true,
     },
   ], [deleteItem])
-
-  const bulkActions = useMemo(() => [
-    { label: 'Export', icon: <DownloadIcon />, onClick: (rows: ItemRecord[]) => console.log('export', rows.length) },
-  ], [])
 
   async function handleSave(record: ItemRecord) {
     const { id, ...input } = record
@@ -51,10 +52,11 @@ export default function Items() {
         data={tableData}
         columns={itemsColumns}
         rowActions={rowActions}
-        bulkActions={bulkActions}
         searchable
-        defaultPageSize={20}
-        exportFileName="items"
+        pageInfo={pageInfo}
+        {...tableProps}
+        exportEndpoint="/items"
+        exportParams={{ search: variables.search, sortBy: variables.sortBy, sortDir: variables.sortDir }}
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

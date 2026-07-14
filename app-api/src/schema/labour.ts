@@ -20,8 +20,23 @@ export const labourTypeDefs = `#graphql
     siteName: String
   }
 
+  type LabourPage {
+    items: [Labour!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    labourPayments(siteName: String): [Labour!]!
+    labourPayments(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+      siteName: String
+      dateFrom: String
+      dateTo: String
+    ): LabourPage!
+    labourNextId: Int!
     labourPayment(id: Int!): Labour
   }
 

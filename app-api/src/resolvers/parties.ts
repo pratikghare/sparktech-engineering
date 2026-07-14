@@ -1,22 +1,66 @@
 import { pool } from '../db/pool'
-import { RowDataPacket, ResultSetHeader, likeSearch } from '../db/helpers'
+import { RowDataPacket, ResultSetHeader, likeSearch, paginate } from '../db/helpers'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_PARTY = 'SELECT id, name, gstin FROM parties'
+const COUNT_PARTY = 'SELECT COUNT(*) AS total FROM parties'
+
+const PARTY_SORT_MAP: Record<string, string> = {
+  name: 'name',
+  gstin: 'gstin',
+}
+const PARTY_DEFAULT_SORT = 'name ASC'
+
+interface PartyFilterArgs {
+  search?: string
+}
+
+export function buildPartiesWhere({ search }: PartyFilterArgs) {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (search) { const s = likeSearch(['name', 'gstin'], search); where.push(s.clause); params.push(...s.params) }
+  return { where, params }
+}
+
+export async function fetchAllPartiesForExport(
+  args: PartyFilterArgs & { sortBy?: string; sortDir?: 'ASC' | 'DESC' },
+) {
+  const { where, params } = buildPartiesWhere(args)
+  const orderExpr = args.sortBy && PARTY_SORT_MAP[args.sortBy]
+    ? `${PARTY_SORT_MAP[args.sortBy]} ${args.sortDir === 'ASC' ? 'ASC' : 'DESC'}`
+    : PARTY_DEFAULT_SORT
+  const whereClause = where.length ? ` WHERE ${where.join(' AND ')}` : ''
+  const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_PARTY}${whereClause} ORDER BY ${orderExpr}`, params)
+  return rows
+}
 
 export const partiesResolvers = {
   Query: {
-    async parties(_: unknown, { search }: { search?: string }, ctx: GqlContext) {
+    async parties(
+      _: unknown,
+      { page, pageSize, search, sortBy, sortDir }:
+        { page?: number; pageSize?: number; search?: string; sortBy?: string; sortDir?: 'ASC' | 'DESC' },
+      ctx: GqlContext,
+    ) {
       requireAuth(ctx)
-      let sql = SELECT_PARTY
-      const params: unknown[] = []
-      if (search) {
-        const s = likeSearch(['name', 'gstin'], search)
-        sql += ` WHERE ${s.clause}`
-        params.push(...s.params)
+      const { where, params } = buildPartiesWhere({ search })
+      const { items, totalCount, page: p, pageSize: ps, totalPages } = await paginate<RowDataPacket>(pool, {
+        baseSelect: SELECT_PARTY,
+        countSelect: COUNT_PARTY,
+        where, params,
+        sortMap: PARTY_SORT_MAP,
+        defaultSort: PARTY_DEFAULT_SORT,
+        sortBy, sortDir, page, pageSize,
+      })
+      return {
+        items,
+        pageInfo: { page: p, pageSize: ps, totalCount, totalPages },
       }
-      const [rows] = await pool.query<RowDataPacket[]>(`${sql} ORDER BY name`, params)
-      return rows
+    },
+    async partiesNextId(_: unknown, __: unknown, ctx: GqlContext) {
+      requireAuth(ctx)
+      const [rows] = await pool.query<RowDataPacket[]>('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM parties')
+      return rows[0].nextId
     },
   },
 

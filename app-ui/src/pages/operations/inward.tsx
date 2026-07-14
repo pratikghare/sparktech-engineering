@@ -1,25 +1,30 @@
 import { useMemo, useState } from 'react'
-import { EyeIcon, PencilIcon, Trash2Icon, DownloadIcon } from 'lucide-react'
+import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react'
 import { useQuery, useMutation } from '@apollo/client/react'
-import { DataTable } from '@/components/dataTable'
+import { DataTable, type PageInfo } from '@/components/dataTable'
 import { materialInwardColumns, type MaterialInwardRecord } from '@/config/columns/materialInwardColumns'
 import { MaterialInwardForm } from '@/components/forms/materialInwardForm'
 import { Button } from '@/components/ui/button'
-import { MATERIAL_INWARD, CREATE_MATERIAL_INWARD, UPDATE_MATERIAL_INWARD, DELETE_MATERIAL_INWARD, DELETE_MATERIAL_INWARDS } from '@/graphql/documents'
+import { useServerTable } from '@/hooks/useServerTable'
+import { MATERIAL_INWARD, MATERIAL_INWARD_NEXT_ID, CREATE_MATERIAL_INWARD, UPDATE_MATERIAL_INWARD, DELETE_MATERIAL_INWARD, DELETE_MATERIAL_INWARDS } from '@/graphql/documents'
 
 export default function Inward() {
-  const { data, loading } = useQuery<{ materialInward: MaterialInwardRecord[] }>(MATERIAL_INWARD)
-  const [createMaterialInward] = useMutation(CREATE_MATERIAL_INWARD, { refetchQueries: [{ query: MATERIAL_INWARD }] })
-  const [updateMaterialInward] = useMutation(UPDATE_MATERIAL_INWARD, { refetchQueries: [{ query: MATERIAL_INWARD }] })
-  const [deleteMaterialInward] = useMutation(DELETE_MATERIAL_INWARD, { refetchQueries: [{ query: MATERIAL_INWARD }] })
-  const [deleteMaterialInwards] = useMutation(DELETE_MATERIAL_INWARDS, { refetchQueries: [{ query: MATERIAL_INWARD }] })
+  const { variables, tableProps } = useServerTable({ defaultPageSize: 20 })
+  const { data, loading } = useQuery<{ materialInward: { items: MaterialInwardRecord[]; pageInfo: PageInfo } }>(MATERIAL_INWARD, { variables, notifyOnNetworkStatusChange: true })
+  const { data: nextIdData } = useQuery<{ materialInwardNextId: number }>(MATERIAL_INWARD_NEXT_ID)
+
+  const [createMaterialInward] = useMutation(CREATE_MATERIAL_INWARD, { refetchQueries: [{ query: MATERIAL_INWARD, variables }] })
+  const [updateMaterialInward] = useMutation(UPDATE_MATERIAL_INWARD, { refetchQueries: [{ query: MATERIAL_INWARD, variables }] })
+  const [deleteMaterialInward] = useMutation(DELETE_MATERIAL_INWARD, { refetchQueries: [{ query: MATERIAL_INWARD, variables }] })
+  const [deleteMaterialInwards] = useMutation(DELETE_MATERIAL_INWARDS, { refetchQueries: [{ query: MATERIAL_INWARD, variables }] })
 
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'add' | 'edit' | 'view'>('add')
   const [editRow, setEditRow] = useState<MaterialInwardRecord | null>(null)
 
-  const tableData: MaterialInwardRecord[] = data?.materialInward ?? []
-  const nextId = useMemo(() => Math.max(0, ...tableData.map(r => r.id)) + 1, [tableData])
+  const tableData: MaterialInwardRecord[] = data?.materialInward.items ?? []
+  const pageInfo = data?.materialInward.pageInfo
+  const nextId = nextIdData?.materialInwardNextId ?? 1
 
   const rowActions = useMemo(() => [
     {
@@ -38,7 +43,6 @@ export default function Inward() {
   ], [deleteMaterialInward])
 
   const bulkActions = useMemo(() => [
-    { label: 'Export', icon: <DownloadIcon />, onClick: (rows: MaterialInwardRecord[]) => console.log('export', rows.length, 'rows') },
     {
       label: 'Delete', icon: <Trash2Icon />,
       onClick: (rows: MaterialInwardRecord[]) => deleteMaterialInwards({ variables: { ids: rows.map(r => r.id) } }),
@@ -64,8 +68,13 @@ export default function Inward() {
         bulkActions={bulkActions}
         searchable
         dateKey="date"
-        defaultPageSize={20}
-        exportFileName="material-inward"
+        pageInfo={pageInfo}
+        {...tableProps}
+        exportEndpoint="/material-inward"
+        exportParams={{
+          search: variables.search, sortBy: variables.sortBy, sortDir: variables.sortDir,
+          dateFrom: variables.dateFrom, dateTo: variables.dateTo,
+        }}
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

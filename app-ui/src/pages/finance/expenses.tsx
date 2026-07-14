@@ -1,25 +1,30 @@
 import { useMemo, useState } from 'react'
-import { EyeIcon, PencilIcon, Trash2Icon, DownloadIcon } from 'lucide-react'
+import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react'
 import { useQuery, useMutation } from '@apollo/client/react'
-import { DataTable } from '@/components/dataTable'
+import { DataTable, type PageInfo } from '@/components/dataTable'
 import { siteExpensesColumns, type SiteExpenseRecord } from '@/config/columns/siteExpensesColumns'
 import { SiteExpenseForm } from '@/components/forms/siteExpenseForm'
 import { Button } from '@/components/ui/button'
-import { SITE_EXPENSES, CREATE_SITE_EXPENSE, UPDATE_SITE_EXPENSE, DELETE_SITE_EXPENSE, DELETE_SITE_EXPENSES } from '@/graphql/documents'
+import { useServerTable } from '@/hooks/useServerTable'
+import { SITE_EXPENSES, SITE_EXPENSES_NEXT_ID, CREATE_SITE_EXPENSE, UPDATE_SITE_EXPENSE, DELETE_SITE_EXPENSE, DELETE_SITE_EXPENSES } from '@/graphql/documents'
 
 export default function Expenses() {
-  const { data, loading } = useQuery<{ siteExpenses: SiteExpenseRecord[] }>(SITE_EXPENSES)
-  const [createSiteExpense] = useMutation(CREATE_SITE_EXPENSE, { refetchQueries: [{ query: SITE_EXPENSES }] })
-  const [updateSiteExpense] = useMutation(UPDATE_SITE_EXPENSE, { refetchQueries: [{ query: SITE_EXPENSES }] })
-  const [deleteSiteExpense] = useMutation(DELETE_SITE_EXPENSE, { refetchQueries: [{ query: SITE_EXPENSES }] })
-  const [deleteSiteExpenses] = useMutation(DELETE_SITE_EXPENSES, { refetchQueries: [{ query: SITE_EXPENSES }] })
+  const { variables, tableProps } = useServerTable({ defaultPageSize: 20 })
+  const { data, loading } = useQuery<{ siteExpenses: { items: SiteExpenseRecord[]; pageInfo: PageInfo } }>(SITE_EXPENSES, { variables, notifyOnNetworkStatusChange: true })
+  const { data: nextIdData } = useQuery<{ siteExpensesNextId: number }>(SITE_EXPENSES_NEXT_ID)
+
+  const [createSiteExpense] = useMutation(CREATE_SITE_EXPENSE, { refetchQueries: [{ query: SITE_EXPENSES, variables }] })
+  const [updateSiteExpense] = useMutation(UPDATE_SITE_EXPENSE, { refetchQueries: [{ query: SITE_EXPENSES, variables }] })
+  const [deleteSiteExpense] = useMutation(DELETE_SITE_EXPENSE, { refetchQueries: [{ query: SITE_EXPENSES, variables }] })
+  const [deleteSiteExpenses] = useMutation(DELETE_SITE_EXPENSES, { refetchQueries: [{ query: SITE_EXPENSES, variables }] })
 
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'add' | 'edit' | 'view'>('add')
   const [editRow, setEditRow] = useState<SiteExpenseRecord | null>(null)
 
-  const tableData: SiteExpenseRecord[] = data?.siteExpenses ?? []
-  const nextId = useMemo(() => Math.max(0, ...tableData.map(r => r.id)) + 1, [tableData])
+  const tableData: SiteExpenseRecord[] = data?.siteExpenses.items ?? []
+  const pageInfo = data?.siteExpenses.pageInfo
+  const nextId = nextIdData?.siteExpensesNextId ?? 1
 
   const rowActions = useMemo(() => [
     {
@@ -38,7 +43,6 @@ export default function Expenses() {
   ], [deleteSiteExpense])
 
   const bulkActions = useMemo(() => [
-    { label: 'Export', icon: <DownloadIcon />, onClick: (rows: SiteExpenseRecord[]) => console.log('export', rows.length, 'rows') },
     {
       label: 'Delete', icon: <Trash2Icon />,
       onClick: (rows: SiteExpenseRecord[]) => deleteSiteExpenses({ variables: { ids: rows.map(r => r.id) } }),
@@ -64,8 +68,13 @@ export default function Expenses() {
         bulkActions={bulkActions}
         searchable
         dateKey="date"
-        defaultPageSize={20}
-        exportFileName="site-expenses"
+        pageInfo={pageInfo}
+        {...tableProps}
+        exportEndpoint="/site-expenses"
+        exportParams={{
+          search: variables.search, sortBy: variables.sortBy, sortDir: variables.sortDir,
+          dateFrom: variables.dateFrom, dateTo: variables.dateTo,
+        }}
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

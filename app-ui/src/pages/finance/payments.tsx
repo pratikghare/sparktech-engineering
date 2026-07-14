@@ -1,25 +1,30 @@
 import { useMemo, useState } from 'react'
-import { EyeIcon, PencilIcon, Trash2Icon, DownloadIcon } from 'lucide-react'
+import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react'
 import { useQuery, useMutation } from '@apollo/client/react'
-import { DataTable } from '@/components/dataTable'
+import { DataTable, type PageInfo } from '@/components/dataTable'
 import { labourColumns, type LabourRecord } from '@/config/columns/labourColumns'
 import { LabourForm } from '@/components/forms/labourForm'
 import { Button } from '@/components/ui/button'
-import { LABOUR_PAYMENTS, CREATE_LABOUR, UPDATE_LABOUR, DELETE_LABOUR, DELETE_LABOURS } from '@/graphql/documents'
+import { useServerTable } from '@/hooks/useServerTable'
+import { LABOUR_PAYMENTS, LABOUR_NEXT_ID, CREATE_LABOUR, UPDATE_LABOUR, DELETE_LABOUR, DELETE_LABOURS } from '@/graphql/documents'
 
 export default function Payments() {
-  const { data, loading } = useQuery<{ labourPayments: LabourRecord[] }>(LABOUR_PAYMENTS)
-  const [createLabour] = useMutation(CREATE_LABOUR, { refetchQueries: [{ query: LABOUR_PAYMENTS }] })
-  const [updateLabour] = useMutation(UPDATE_LABOUR, { refetchQueries: [{ query: LABOUR_PAYMENTS }] })
-  const [deleteLabour] = useMutation(DELETE_LABOUR, { refetchQueries: [{ query: LABOUR_PAYMENTS }] })
-  const [deleteLabours] = useMutation(DELETE_LABOURS, { refetchQueries: [{ query: LABOUR_PAYMENTS }] })
+  const { variables, tableProps } = useServerTable({ defaultPageSize: 20 })
+  const { data, loading } = useQuery<{ labourPayments: { items: LabourRecord[]; pageInfo: PageInfo } }>(LABOUR_PAYMENTS, { variables, notifyOnNetworkStatusChange: true })
+  const { data: nextIdData } = useQuery<{ labourNextId: number }>(LABOUR_NEXT_ID)
+
+  const [createLabour] = useMutation(CREATE_LABOUR, { refetchQueries: [{ query: LABOUR_PAYMENTS, variables }] })
+  const [updateLabour] = useMutation(UPDATE_LABOUR, { refetchQueries: [{ query: LABOUR_PAYMENTS, variables }] })
+  const [deleteLabour] = useMutation(DELETE_LABOUR, { refetchQueries: [{ query: LABOUR_PAYMENTS, variables }] })
+  const [deleteLabours] = useMutation(DELETE_LABOURS, { refetchQueries: [{ query: LABOUR_PAYMENTS, variables }] })
 
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'add' | 'edit' | 'view'>('add')
   const [editRow, setEditRow] = useState<LabourRecord | null>(null)
 
-  const tableData: LabourRecord[] = data?.labourPayments ?? []
-  const nextId = useMemo(() => Math.max(0, ...tableData.map(r => r.id)) + 1, [tableData])
+  const tableData: LabourRecord[] = data?.labourPayments.items ?? []
+  const pageInfo = data?.labourPayments.pageInfo
+  const nextId = nextIdData?.labourNextId ?? 1
 
   const rowActions = useMemo(() => [
     {
@@ -38,7 +43,6 @@ export default function Payments() {
   ], [deleteLabour])
 
   const bulkActions = useMemo(() => [
-    { label: 'Export', icon: <DownloadIcon />, onClick: (rows: LabourRecord[]) => console.log('export', rows.length, 'rows') },
     {
       label: 'Delete', icon: <Trash2Icon />,
       onClick: (rows: LabourRecord[]) => deleteLabours({ variables: { ids: rows.map(r => r.id) } }),
@@ -64,8 +68,13 @@ export default function Payments() {
         bulkActions={bulkActions}
         searchable
         dateKey="date"
-        defaultPageSize={20}
-        exportFileName="labour-payments"
+        pageInfo={pageInfo}
+        {...tableProps}
+        exportEndpoint="/labour"
+        exportParams={{
+          search: variables.search, sortBy: variables.sortBy, sortDir: variables.sortDir,
+          dateFrom: variables.dateFrom, dateTo: variables.dateTo,
+        }}
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

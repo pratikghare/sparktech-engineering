@@ -20,8 +20,23 @@ export const siteExpensesTypeDefs = `#graphql
     siteName: String
   }
 
+  type SiteExpensePage {
+    items: [SiteExpense!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    siteExpenses(siteName: String): [SiteExpense!]!
+    siteExpenses(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+      siteName: String
+      dateFrom: String
+      dateTo: String
+    ): SiteExpensePage!
+    siteExpensesNextId: Int!
   }
 
   type Mutation {

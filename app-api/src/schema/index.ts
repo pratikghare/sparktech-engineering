@@ -1,4 +1,5 @@
 import { mergeTypeDefs } from '@graphql-tools/merge'
+import { paginationTypeDefs } from './pagination'
 import { authTypeDefs } from './auth'
 import { salesTypeDefs } from './sales'
 import { purchasesTypeDefs } from './purchases'
@@ -14,6 +15,7 @@ import { gstRatesTypeDefs } from './gstRates'
 import { dashboardTypeDefs } from './dashboard'
 
 export const typeDefs = mergeTypeDefs([
+  paginationTypeDefs,
   authTypeDefs,
   salesTypeDefs,
   purchasesTypeDefs,

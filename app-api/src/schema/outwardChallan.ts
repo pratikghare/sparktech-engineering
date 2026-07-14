@@ -25,8 +25,23 @@ export const outwardChallanTypeDefs = `#graphql
     total: Float
   }
 
+  type OutwardChallanPage {
+    items: [OutwardChallan!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    outwardChallans(partyName: String, dateFrom: String, dateTo: String): [OutwardChallan!]!
+    outwardChallans(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+      partyName: String
+      dateFrom: String
+      dateTo: String
+    ): OutwardChallanPage!
+    outwardNextChallanNo: Int!
   }
 
   type Mutation {

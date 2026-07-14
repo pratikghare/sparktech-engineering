@@ -1,26 +1,35 @@
 import { useMemo, useState } from 'react'
-import { EyeIcon, PencilIcon, Trash2Icon, DownloadIcon } from 'lucide-react'
+import { EyeIcon, PencilIcon, Trash2Icon } from 'lucide-react'
 import { useQuery, useMutation } from '@apollo/client/react'
-import { DataTable } from '@/components/dataTable'
+import { DataTable, type PageInfo } from '@/components/dataTable'
 import { purchasesColumns, type PurchaseRecord } from '@/config/columns/purchasesColumns'
 import { SaleForm } from '@/components/forms/saleForm'
 import { type SalesRecord } from '@/config/columns/salesColumns'
 import { Button } from '@/components/ui/button'
-import { PURCHASES, CREATE_PURCHASE, UPDATE_PURCHASE, DELETE_PURCHASE, DELETE_PURCHASES } from '@/graphql/documents'
+import { useServerTable } from '@/hooks/useServerTable'
+import {
+  PURCHASES, PURCHASES_FY_YEARS, PURCHASES_NEXT_ID,
+  CREATE_PURCHASE, UPDATE_PURCHASE, DELETE_PURCHASE, DELETE_PURCHASES,
+} from '@/graphql/documents'
 
 export default function Purchases() {
-  const { data, loading } = useQuery<{ purchases: PurchaseRecord[] }>(PURCHASES)
-  const [createPurchase] = useMutation(CREATE_PURCHASE, { refetchQueries: [{ query: PURCHASES }] })
-  const [updatePurchase] = useMutation(UPDATE_PURCHASE, { refetchQueries: [{ query: PURCHASES }] })
-  const [deletePurchase] = useMutation(DELETE_PURCHASE, { refetchQueries: [{ query: PURCHASES }] })
-  const [deletePurchases] = useMutation(DELETE_PURCHASES, { refetchQueries: [{ query: PURCHASES }] })
+  const { variables, tableProps } = useServerTable({ defaultPageSize: 20 })
+  const { data, loading } = useQuery<{ purchases: { items: PurchaseRecord[]; pageInfo: PageInfo } }>(PURCHASES, { variables, notifyOnNetworkStatusChange: true })
+  const { data: fyData } = useQuery<{ purchasesFyYears: string[] }>(PURCHASES_FY_YEARS)
+  const { data: nextIdData } = useQuery<{ purchasesNextId: number }>(PURCHASES_NEXT_ID)
+
+  const [createPurchase] = useMutation(CREATE_PURCHASE, { refetchQueries: [{ query: PURCHASES, variables }] })
+  const [updatePurchase] = useMutation(UPDATE_PURCHASE, { refetchQueries: [{ query: PURCHASES, variables }] })
+  const [deletePurchase] = useMutation(DELETE_PURCHASE, { refetchQueries: [{ query: PURCHASES, variables }] })
+  const [deletePurchases] = useMutation(DELETE_PURCHASES, { refetchQueries: [{ query: PURCHASES, variables }] })
 
   const [formOpen, setFormOpen] = useState(false)
   const [formMode, setFormMode] = useState<'add' | 'edit' | 'view'>('add')
   const [editRow, setEditRow] = useState<PurchaseRecord | null>(null)
 
-  const tableData: PurchaseRecord[] = data?.purchases ?? []
-  const nextId = useMemo(() => Math.max(0, ...tableData.map(r => r.id)) + 1, [tableData])
+  const tableData: PurchaseRecord[] = data?.purchases.items ?? []
+  const pageInfo = data?.purchases.pageInfo
+  const nextId = nextIdData?.purchasesNextId ?? 1
 
   const rowActions = useMemo(() => [
     {
@@ -39,7 +48,6 @@ export default function Purchases() {
   ], [deletePurchase])
 
   const bulkActions = useMemo(() => [
-    { label: 'Export', icon: <DownloadIcon />, onClick: (rows: PurchaseRecord[]) => console.log('export', rows.length, 'rows') },
     {
       label: 'Delete', icon: <Trash2Icon />,
       onClick: (rows: PurchaseRecord[]) => deletePurchases({ variables: { ids: rows.map(r => r.id) } }),
@@ -65,10 +73,16 @@ export default function Purchases() {
         bulkActions={bulkActions}
         searchable
         dateKey="date"
-        defaultPageSize={20}
-        exportFileName="purchases"
+        pageInfo={pageInfo}
+        {...tableProps}
+        fyFilter
+        fyOptions={fyData?.purchasesFyYears ?? []}
+        exportEndpoint="/purchases"
+        exportParams={{
+          search: variables.search, sortBy: variables.sortBy, sortDir: variables.sortDir,
+          fyYear: variables.fyYear, dateFrom: variables.dateFrom, dateTo: variables.dateTo,
+        }}
         billedExport
-        billedEntityLabel="Purchases"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

@@ -1,5 +1,4 @@
 import ExcelJS from 'exceljs'
-import type { ColumnDef } from '@tanstack/react-table'
 
 // ── Shared styling ──────────────────────────────────────────────────────
 
@@ -30,50 +29,35 @@ function styleDataCell(cell: ExcelJS.Cell, rowIndex: number, isNumeric: boolean)
   }
 }
 
-async function downloadWorkbook(workbook: ExcelJS.Workbook, fileName: string) {
-  const buffer = await workbook.xlsx.writeBuffer()
-  const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${fileName}.xlsx`
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
 function autoWidth(header: string, values: unknown[]): number {
   const longest = values.reduce<number>((max, v) => Math.max(max, String(v ?? '').length), header.length)
   return Math.min(Math.max(longest + 2, 10), 40)
 }
 
+function escapeCsvValue(v: unknown): string {
+  const s = String(v ?? '')
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function buildCsv(headers: string[], rows: unknown[][]): string {
+  const lines = [headers, ...rows].map(line => line.map(escapeCsvValue).join(','))
+  return lines.join('\n')
+}
+
 // ── Generic flat export (every entity except Sales/Purchases) ─────────
 
-function exportableColumns<TData>(columns: ColumnDef<TData, unknown>[]) {
-  return columns.filter(col => col.id !== '__select__' && col.id !== '__actions__')
+export interface ColumnSpec {
+  key: string
+  label: string
 }
 
-function columnLabel<TData>(col: ColumnDef<TData, unknown>): string {
-  if (typeof col.header === 'string') return col.header
-  const accessorKey = (col as { accessorKey?: string }).accessorKey
-  return accessorKey ?? col.id ?? ''
-}
-
-function columnValue<TData>(col: ColumnDef<TData, unknown>, row: TData): unknown {
-  const accessorFn = (col as { accessorFn?: (row: TData, index: number) => unknown }).accessorFn
-  if (typeof accessorFn === 'function') return accessorFn(row, 0)
-  const accessorKey = (col as { accessorKey?: string }).accessorKey
-  if (accessorKey) return (row as Record<string, unknown>)[accessorKey]
-  return undefined
-}
-
-function toRows<TData>(data: TData[], columns: ColumnDef<TData, unknown>[]) {
-  const cols = exportableColumns(columns)
-  const headers = cols.map(columnLabel)
-  const rows = data.map(row => cols.map(col => columnValue(col, row) ?? ''))
+function toRows(data: Record<string, unknown>[], columns: ColumnSpec[]) {
+  const headers = columns.map(c => c.label)
+  const rows = data.map(row => columns.map(c => row[c.key] ?? ''))
   return { headers, rows }
 }
 
-export async function exportToExcel<TData>(data: TData[], columns: ColumnDef<TData, unknown>[], fileName = 'export') {
+export async function buildFlatXlsx(data: Record<string, unknown>[], columns: ColumnSpec[]): Promise<Buffer> {
   const { headers, rows } = toRows(data, columns)
 
   const workbook = new ExcelJS.Workbook()
@@ -96,28 +80,12 @@ export async function exportToExcel<TData>(data: TData[], columns: ColumnDef<TDa
 
   sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: headers.length } }
 
-  await downloadWorkbook(workbook, fileName)
+  return Buffer.from(await workbook.xlsx.writeBuffer())
 }
 
-function escapeCsvValue(v: unknown): string {
-  const s = String(v ?? '')
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-function downloadCsv(headers: string[], rows: unknown[][], fileName: string) {
-  const lines = [headers, ...rows].map(line => line.map(escapeCsvValue).join(','))
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${fileName}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
-}
-
-export function exportToCsv<TData>(data: TData[], columns: ColumnDef<TData, unknown>[], fileName = 'export') {
+export function buildFlatCsv(data: Record<string, unknown>[], columns: ColumnSpec[]): string {
   const { headers, rows } = toRows(data, columns)
-  downloadCsv(headers, rows, fileName)
+  return buildCsv(headers, rows)
 }
 
 // ── Sales / Purchases: GST-rate-bucketed layout ────────────────────────
@@ -187,7 +155,7 @@ function billedDataRows(data: BilledExportRecord[]) {
 
 const BILLED_NUMERIC_COLS = new Set([0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20])
 
-export async function exportBilledToExcel(data: BilledExportRecord[], fileName = 'export') {
+export async function buildBilledXlsx(data: BilledExportRecord[]): Promise<Buffer> {
   const [row1, row2] = billedHeaderRows()
   const rows = billedDataRows(data)
   const colCount = row1.length
@@ -231,10 +199,10 @@ export async function exportBilledToExcel(data: BilledExportRecord[], fileName =
 
   sheet.autoFilter = { from: { row: 2, column: 1 }, to: { row: 2, column: colCount } }
 
-  await downloadWorkbook(workbook, fileName)
+  return Buffer.from(await workbook.xlsx.writeBuffer())
 }
 
-export function exportBilledToCsv(data: BilledExportRecord[], fileName = 'export') {
+export function buildBilledCsv(data: BilledExportRecord[]): string {
   const [row1, row2] = billedHeaderRows()
   // CSV can't merge cells — forward-fill the group label (Excel implies it via
   // merged cells) so every sub-column reads e.g. "GST 5% - CGST 2.5%".
@@ -244,7 +212,7 @@ export function exportBilledToCsv(data: BilledExportRecord[], fileName = 'export
     return row2[i] ? `${lastGroup} - ${row2[i]}` : h
   })
   const rows = billedDataRows(data)
-  downloadCsv(headers, rows, fileName)
+  return buildCsv(headers, rows)
 }
 
 // ── Sales / Purchases: grouped by Financial Year ───────────────────────
@@ -360,7 +328,7 @@ function addBilledDataRows(sheet: ExcelJS.Worksheet, records: BilledExportRecord
 
 /** One worksheet per financial year (each a self-contained bill register with its own
  * subtotal), plus a Summary sheet up front comparing every FY and the grand total. */
-export async function exportBilledByFyToExcel(data: BilledExportRecord[], fileName = 'export', entityLabel = 'Records') {
+export async function buildBilledByFyXlsx(data: BilledExportRecord[], entityLabel = 'Records'): Promise<Buffer> {
   const groups = groupByFy(data)
   const workbook = new ExcelJS.Workbook()
 
@@ -416,10 +384,10 @@ export async function exportBilledByFyToExcel(data: BilledExportRecord[], fileNa
     sheet.autoFilter = { from: { row: 2, column: 1 }, to: { row: 2, column: row1.length } }
   }
 
-  await downloadWorkbook(workbook, fileName)
+  return Buffer.from(await workbook.xlsx.writeBuffer())
 }
 
-export function exportBilledByFyToCsv(data: BilledExportRecord[], fileName = 'export', entityLabel = 'Records') {
+export function buildBilledByFyCsv(data: BilledExportRecord[], entityLabel = 'Records'): string {
   const [row1, row2] = billedHeaderRows()
   let lastGroup = ''
   const headers = row1.map((h, i) => {
@@ -443,5 +411,5 @@ export function exportBilledByFyToCsv(data: BilledExportRecord[], fileName = 'ex
   }
   rows.push(totalsRow(`TOTAL ${entityLabel.toUpperCase()}`, data))
 
-  downloadCsv(headers, rows, fileName)
+  return buildCsv(headers, rows)
 }

@@ -16,8 +16,20 @@ export const gstRatesTypeDefs = `#graphql
     igstRate: Float
   }
 
+  type GstRatePage {
+    items: [GstRate!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    gstRates: [GstRate!]!
+    gstRates(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+    ): GstRatePage!
+    gstRatesNextId: Int!
   }
 
   type Mutation {

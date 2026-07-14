@@ -30,8 +30,24 @@ export const salesTypeDefs = `#graphql
     fyYear: String!
   }
 
+  type SalePage {
+    items: [Sale!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    sales(fyYear: String, search: String): [Sale!]!
+    sales(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+      fyYear: String
+      dateFrom: String
+      dateTo: String
+    ): SalePage!
+    salesFyYears: [String!]!
+    salesNextId: Int!
     sale(id: Int!): Sale
   }
 

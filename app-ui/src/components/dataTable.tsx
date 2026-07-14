@@ -1,12 +1,9 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   useReactTable,
   getCoreRowModel,
-  getSortedRowModel,
-  getPaginationRowModel,
   flexRender,
   type ColumnDef,
-  type SortingState,
   type RowSelectionState,
 } from '@tanstack/react-table'
 import {
@@ -20,6 +17,7 @@ import {
   Settings2Icon,
   FileSpreadsheetIcon,
   FileTextIcon,
+  LoaderCircleIcon,
 } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -33,32 +31,58 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 import type { RowAction, BulkAction } from '@/types/dataTable'
-import { DateRangePicker, type DateRange } from '@/components/dateRangePicker'
+import type { DateRange } from 'react-day-picker'
 import { Spinner } from '@/components/spinner'
-import {
-  exportToExcel, exportToCsv,
-  exportBilledToExcel, exportBilledToCsv,
-  exportBilledByFyToExcel, exportBilledByFyToCsv,
-  type BilledExportRecord,
-} from '@/lib/exportData'
+import { TableFilters } from '@/components/tableFilters'
+import { downloadExport, type ExportParams } from '@/lib/exportDownload'
+import type { SortDir } from '@/hooks/useServerTable'
+
+export interface PageInfo {
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
+}
 
 interface DataTableProps<TData extends object> {
+  /** Current page's rows only — pagination/search/sort/filters all happen server-side. */
   data: TData[]
   columns: ColumnDef<TData, unknown>[]
   rowActions?: RowAction<TData>[]
   bulkActions?: BulkAction<TData>[]
   searchable?: boolean
-  defaultPageSize?: number
   toolbar?: React.ReactNode
-  /** Key in each row that holds a DD.MM.YYYY date string — enables the date range picker */
+  /** Key in each row that holds a DD.MM.YYYY date string — enables the date range filter */
   dateKey?: keyof TData
   isLoading?: boolean
-  /** Base file name (no extension) used when exporting via the Actions menu */
-  exportFileName?: string
+  pageInfo?: PageInfo
+
+  // Controlled state, normally spread in from useServerTable()'s tableProps.
+  searchValue: string
+  onSearchChange: (value: string) => void
+  sortBy?: string
+  sortDir: SortDir
+  onSortChange: (columnId: string) => void
+  page: number
+  pageSize: number
+  onPageChange: (page: number) => void
+  onPageSizeChange: (size: number) => void
+  fyYear?: string
+  onFyYearChange: (fyYear: string | undefined) => void
+  dateRange: DateRange
+  onDateRangeChange: (range: DateRange) => void
+  onClearFilters: () => void
+
+  /** Enables the FY dropdown inside the Filters popover (Sales/Purchases only). */
+  fyFilter?: boolean
+  fyOptions?: string[]
+
+  /** Server-side export — endpoint path under /export, e.g. "/sales". File name and
+   * (for billed exports) the totals-row entity label are both owned by the server route. */
+  exportEndpoint?: string
+  exportParams?: ExportParams
   /** Use the GST-rate-bucketed export layout (Sales/Purchases bill registers) instead of a flat column dump */
   billedExport?: boolean
-  /** Label for the grand-total row in the by-FY export, e.g. "Sales" / "Purchases" */
-  billedEntityLabel?: string
 }
 
 export function DataTable<TData extends object>({
@@ -67,20 +91,36 @@ export function DataTable<TData extends object>({
   rowActions,
   bulkActions,
   searchable = true,
-  defaultPageSize = 20,
   toolbar,
   dateKey,
   isLoading = false,
-  exportFileName = 'export',
+  pageInfo,
+  searchValue,
+  onSearchChange,
+  sortBy,
+  sortDir,
+  onSortChange,
+  page,
+  onPageChange,
+  pageSize,
+  onPageSizeChange,
+  fyYear,
+  onFyYearChange,
+  dateRange,
+  onDateRangeChange,
+  onClearFilters,
+  fyFilter = false,
+  fyOptions = [],
+  exportEndpoint,
+  exportParams = {},
   billedExport = false,
-  billedEntityLabel = 'Records',
 }: DataTableProps<TData>) {
-  const [sorting, setSorting] = useState<SortingState>([])
-  const [globalFilter, setGlobalFilter] = useState('')
-  const [dateRange, setDateRange] = useState<DateRange>({ from: undefined, to: undefined })
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
-  const [pageSize, setPageSize] = useState(defaultPageSize)
-  const [pageIndex, setPageIndex] = useState(0)
+  const [exportingKey, setExportingKey] = useState<string | null>(null)
+
+  // Row identity (and selection) is keyed by data.id — reset whenever a new page/sort/filter
+  // fetch swaps out the underlying rows, so stale index-based selection can't leak across pages.
+  useEffect(() => { setRowSelection({}) }, [data])
 
   const allColumns = useMemo<ColumnDef<TData, unknown>[]>(() => {
     const checkboxCol: ColumnDef<TData, unknown> = {
@@ -149,136 +189,92 @@ export function DataTable<TData extends object>({
     ]
   }, [columns, rowActions])
 
-  // Client-side search + date range — filter before handing data to TanStack
-  const filteredData = useMemo(() => {
-    let rows = data
-
-    const q = globalFilter.trim().toLowerCase()
-    if (q) {
-      rows = rows.filter((row) =>
-        Object.values(row).some((v) => String(v ?? '').toLowerCase().includes(q))
-      )
-    }
-
-    if (dateKey && (dateRange.from || dateRange.to)) {
-      const from = dateRange.from ? dateRange.from.getTime() : -Infinity
-      const to   = dateRange.to   ? new Date(dateRange.to).setHours(23, 59, 59, 999) : Infinity
-      rows = rows.filter((row) => {
-        const parts = String(row[dateKey] ?? '').split('.')
-        if (parts.length !== 3) return true
-        const t = new Date(`${parts[2]}-${parts[1]}-${parts[0]}T00:00:00`).getTime()
-        return !isNaN(t) && t >= from && t <= to
-      })
-    }
-
-    return rows
-  }, [data, globalFilter, dateKey, dateRange])
-
   const table = useReactTable({
-    data: filteredData,
+    data,
     columns: allColumns,
-    state: {
-      sorting,
-      rowSelection,
-      pagination: { pageIndex, pageSize },
-    },
+    state: { rowSelection },
     enableRowSelection: true,
-    onSortingChange: setSorting,
     onRowSelectionChange: setRowSelection,
-    onPaginationChange: (updater) => {
-      const next =
-        typeof updater === 'function' ? updater({ pageIndex, pageSize }) : updater
-      setPageIndex(next.pageIndex)
-      setPageSize(next.pageSize)
-    },
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
   })
 
   const selectedRows = table.getSelectedRowModel().rows.map((r) => r.original)
-  const totalRows = filteredData.length
-  const firstRow = pageIndex * pageSize + 1
-  const lastRow = Math.min((pageIndex + 1) * pageSize, totalRows)
+  const totalCount = pageInfo?.totalCount ?? 0
+  const firstRow = totalCount === 0 ? 0 : (page - 1) * pageSize + 1
+  const lastRow = Math.min(page * pageSize, totalCount)
+  const totalPages = pageInfo?.totalPages ?? 1
+
+  async function runExport(format: 'xlsx' | 'csv', layout: 'flat' | 'by-fy' = 'flat') {
+    if (!exportEndpoint) return
+    const key = `${format}-${layout}`
+    setExportingKey(key)
+    try {
+      await downloadExport(exportEndpoint, exportParams, format, layout)
+    } finally {
+      setExportingKey(null)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3 flex-1 min-h-0">
-      {/* Toolbar — always search + date picker + add button */}
+      {/* Toolbar — search + Filters popover + Actions menu, always visible */}
       <div className="flex items-center gap-2 flex-wrap min-h-8 shrink-0">
         {searchable && (
           <div className="relative flex-1">
             <SearchIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="Search..."
-              value={globalFilter}
-              onChange={(e) => {
-                setGlobalFilter(e.target.value)
-                setPageIndex(0)
-              }}
+              value={searchValue}
+              onChange={(e) => onSearchChange(e.target.value)}
               disabled={isLoading}
               className="pl-8 w-full"
             />
           </div>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {dateKey && (
-            <DateRangePicker
-              value={dateRange}
-              onChange={(r) => {
-                setDateRange(r ?? { from: undefined, to: undefined })
-                setPageIndex(0)
-              }}
-            />
+          <TableFilters
+            fyFilter={fyFilter}
+            fyOptions={fyOptions}
+            fyYear={fyYear}
+            onFyYearChange={onFyYearChange}
+            dateKey={!!dateKey}
+            dateRange={dateRange}
+            onDateRangeChange={onDateRangeChange}
+            onClearFilters={onClearFilters}
+          />
+          {exportEndpoint && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
+                aria-label="Actions"
+              >
+                <Settings2Icon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="bottom" align="end" className="w-auto min-w-52">
+                <DropdownMenuItem onClick={() => runExport('xlsx')} disabled={!!exportingKey}>
+                  {exportingKey === 'xlsx-flat' ? <LoaderCircleIcon className="animate-spin" /> : <FileSpreadsheetIcon />}
+                  Export as Excel
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => runExport('csv')} disabled={!!exportingKey}>
+                  {exportingKey === 'csv-flat' ? <LoaderCircleIcon className="animate-spin" /> : <FileTextIcon />}
+                  Export as CSV
+                </DropdownMenuItem>
+                {billedExport && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => runExport('xlsx', 'by-fy')} disabled={!!exportingKey}>
+                      {exportingKey === 'xlsx-by-fy' ? <LoaderCircleIcon className="animate-spin" /> : <FileSpreadsheetIcon />}
+                      Export as Excel (by FY)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => runExport('csv', 'by-fy')} disabled={!!exportingKey}>
+                      {exportingKey === 'csv-by-fy' ? <LoaderCircleIcon className="animate-spin" /> : <FileTextIcon />}
+                      Export as CSV (by FY)
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
-              aria-label="Actions"
-            >
-              <Settings2Icon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="bottom" align="end" className="w-auto min-w-52">
-              <DropdownMenuItem
-                onClick={() => billedExport
-                  ? exportBilledToExcel(filteredData as unknown as BilledExportRecord[], exportFileName)
-                  : exportToExcel(filteredData, columns, exportFileName)
-                }
-              >
-                <FileSpreadsheetIcon />
-                Export as Excel
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => billedExport
-                  ? exportBilledToCsv(filteredData as unknown as BilledExportRecord[], exportFileName)
-                  : exportToCsv(filteredData, columns, exportFileName)
-                }
-              >
-                <FileTextIcon />
-                Export as CSV
-              </DropdownMenuItem>
-              {billedExport && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => exportBilledByFyToExcel(
-                      filteredData as unknown as BilledExportRecord[], `${exportFileName}-by-fy`, billedEntityLabel,
-                    )}
-                  >
-                    <FileSpreadsheetIcon />
-                    Export as Excel (by FY)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => exportBilledByFyToCsv(
-                      filteredData as unknown as BilledExportRecord[], `${exportFileName}-by-fy`, billedEntityLabel,
-                    )}
-                  >
-                    <FileTextIcon />
-                    Export as CSV (by FY)
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
           {toolbar}
         </div>
       </div>
@@ -291,8 +287,9 @@ export function DataTable<TData extends object>({
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {
-                    const canSort = header.column.getCanSort()
-                    const sorted = header.column.getIsSorted()
+                    const canSort = header.column.columnDef.enableSorting !== false
+                      && header.id !== '__select__' && header.id !== '__actions__'
+                    const sorted = canSort && sortBy === header.column.id ? sortDir : null
                     return (
                       <th
                         key={header.id}
@@ -308,11 +305,7 @@ export function DataTable<TData extends object>({
                           header.id === '__select__' && 'w-10',
                           header.id === '__actions__' && 'w-12',
                         )}
-                        onClick={
-                          canSort
-                            ? header.column.getToggleSortingHandler()
-                            : undefined
-                        }
+                        onClick={canSort ? () => onSortChange(header.column.id) : undefined}
                       >
                         <div className={cn(
                           'flex items-center gap-1',
@@ -327,9 +320,9 @@ export function DataTable<TData extends object>({
                               )}
                           {canSort && (
                             <span className="text-muted-foreground/40">
-                              {sorted === 'asc' ? (
+                              {sorted === 'ASC' ? (
                                 <ChevronUpIcon className="size-3" />
-                              ) : sorted === 'desc' ? (
+                              ) : sorted === 'DESC' ? (
                                 <ChevronDownIcon className="size-3" />
                               ) : (
                                 <ChevronsUpDownIcon className="size-3" />
@@ -404,7 +397,7 @@ export function DataTable<TData extends object>({
                 key={action.label}
                 size="sm"
                 variant={action.variant === 'destructive' ? 'destructive' : 'outline'}
-                onClick={() => { action.onClick(selectedRows); table.resetRowSelection() }}
+                onClick={() => { action.onClick(selectedRows); setRowSelection({}) }}
               >
                 {action.icon}
                 {action.label}
@@ -413,7 +406,7 @@ export function DataTable<TData extends object>({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => table.resetRowSelection()}
+              onClick={() => setRowSelection({})}
               className="text-muted-foreground"
             >
               Clear
@@ -421,7 +414,7 @@ export function DataTable<TData extends object>({
           </div>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {totalRows === 0 ? 'No results' : `Showing ${firstRow}–${lastRow} of ${totalRows}`}
+            {totalCount === 0 ? 'No results' : `Showing ${firstRow}–${lastRow} of ${totalCount}`}
           </span>
         )}
 
@@ -431,20 +424,20 @@ export function DataTable<TData extends object>({
             <span className="text-xs text-muted-foreground">Rows per page</span>
             <select
               value={pageSize}
-              onChange={(e) => { setPageSize(Number(e.target.value)); setPageIndex(0) }}
+              onChange={(e) => onPageSizeChange(Number(e.target.value))}
               className="h-7 rounded-md border border-input bg-background px-2 text-xs text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer [color-scheme:light] dark:[color-scheme:dark]"
             >
               {[10, 20, 50, 100].map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon-sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+            <Button variant="outline" size="icon-sm" onClick={() => onPageChange(page - 1)} disabled={page <= 1}>
               <ChevronLeftIcon />
             </Button>
             <span className="text-xs text-muted-foreground px-1">
-              {pageIndex + 1} / {table.getPageCount() || 1}
+              {page} / {totalPages || 1}
             </span>
-            <Button variant="outline" size="icon-sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+            <Button variant="outline" size="icon-sm" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages}>
               <ChevronRightIcon />
             </Button>
           </div>

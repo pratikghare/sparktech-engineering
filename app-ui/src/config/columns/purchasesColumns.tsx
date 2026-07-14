@@ -81,7 +81,7 @@ export const purchasesColumns: ColumnDef<PurchaseRecord, unknown>[] = [
     },
   },
   {
-    id: 'gst',
+    id: 'gstRate',
     header: 'GST',
     accessorFn: (row) => row.gstRate,
     enableSorting: true,
@@ -97,7 +97,7 @@ export const purchasesColumns: ColumnDef<PurchaseRecord, unknown>[] = [
     },
   },
   {
-    id: 'amount',
+    id: 'totalAmount',
     header: 'Amount',
     accessorFn: (row) => row.totalAmount,
     enableSorting: true,

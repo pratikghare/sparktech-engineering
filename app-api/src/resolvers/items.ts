@@ -1,16 +1,68 @@
 import { pool } from '../db/pool'
-import { RowDataPacket, ResultSetHeader } from '../db/helpers'
+import { RowDataPacket, ResultSetHeader, likeSearch, paginate } from '../db/helpers'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_ITEM = 'SELECT id, name, category FROM items'
+const COUNT_ITEM = 'SELECT COUNT(*) AS total FROM items'
+
+const ITEM_SORT_MAP: Record<string, string> = {
+  name: 'name',
+  category: 'category',
+}
+const ITEM_DEFAULT_SORT = 'name ASC'
+
+interface ItemFilterArgs {
+  search?: string
+  category?: string
+}
+
+export function buildItemsWhere({ search, category }: ItemFilterArgs) {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (category) { where.push('category = ?'); params.push(category) }
+  if (search) { const s = likeSearch(['name', 'category'], search); where.push(s.clause); params.push(...s.params) }
+  return { where, params }
+}
+
+export async function fetchAllItemsForExport(
+  args: ItemFilterArgs & { sortBy?: string; sortDir?: 'ASC' | 'DESC' },
+) {
+  const { where, params } = buildItemsWhere(args)
+  const orderExpr = args.sortBy && ITEM_SORT_MAP[args.sortBy]
+    ? `${ITEM_SORT_MAP[args.sortBy]} ${args.sortDir === 'ASC' ? 'ASC' : 'DESC'}`
+    : ITEM_DEFAULT_SORT
+  const whereClause = where.length ? ` WHERE ${where.join(' AND ')}` : ''
+  const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_ITEM}${whereClause} ORDER BY ${orderExpr}`, params)
+  return rows
+}
 
 export const itemsResolvers = {
   Query: {
-    async items(_: unknown, { category }: { category?: string }, ctx: GqlContext) {
+    async items(
+      _: unknown,
+      { page, pageSize, search, sortBy, sortDir, category }:
+        { page?: number; pageSize?: number; search?: string; sortBy?: string; sortDir?: 'ASC' | 'DESC'; category?: string },
+      ctx: GqlContext,
+    ) {
       requireAuth(ctx)
-      const where = category ? ' WHERE category = ?' : ''
-      const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_ITEM}${where} ORDER BY name`, category ? [category] : [])
-      return rows
+      const { where, params } = buildItemsWhere({ search, category })
+      const { items, totalCount, page: p, pageSize: ps, totalPages } = await paginate<RowDataPacket>(pool, {
+        baseSelect: SELECT_ITEM,
+        countSelect: COUNT_ITEM,
+        where, params,
+        sortMap: ITEM_SORT_MAP,
+        defaultSort: ITEM_DEFAULT_SORT,
+        sortBy, sortDir, page, pageSize,
+      })
+      return {
+        items,
+        pageInfo: { page: p, pageSize: ps, totalCount, totalPages },
+      }
+    },
+    async itemsNextId(_: unknown, __: unknown, ctx: GqlContext) {
+      requireAuth(ctx)
+      const [rows] = await pool.query<RowDataPacket[]>('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM items')
+      return rows[0].nextId
     },
   },
 

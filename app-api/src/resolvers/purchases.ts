@@ -1,5 +1,5 @@
 import { pool } from '../db/pool'
-import { RowDataPacket, ResultSetHeader, resolvePartyId, resolveGstRateId, likeSearch } from '../db/helpers'
+import { RowDataPacket, ResultSetHeader, resolvePartyId, resolveGstRateId, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
 import { requireAuth, type GqlContext } from '../auth'
 
@@ -11,6 +11,7 @@ const SELECT_PURCHASE = `
   FROM purchases p
   LEFT JOIN gst_rates g ON g.id = p.gst_rate_id
 `
+const COUNT_PURCHASE = `SELECT COUNT(*) AS total FROM purchases p LEFT JOIN gst_rates g ON g.id = p.gst_rate_id`
 
 function mapRow(r: any) {
   return { ...r, date: fromDbDate(r.date) }
@@ -18,17 +19,83 @@ function mapRow(r: any) {
 
 const SEARCH_COLUMNS = ['p.bill_no', 'p.party_name', 'p.gstin', 'p.fy_year']
 
+const PURCHASE_SORT_MAP: Record<string, string> = {
+  billNo: 'p.bill_no',
+  date: 'p.bill_date',
+  partyName: 'p.party_name',
+  gstin: 'p.gstin',
+  hsnSac: 'p.hsn_sac',
+  taxableAmount: 'p.taxable_amount',
+  cgst: 'p.cgst',
+  sgst: 'p.sgst',
+  igst: 'p.igst',
+  totalAmount: 'p.total_amount',
+  gstRate: 'g.rate',
+  fyYear: 'p.fy_year',
+}
+const PURCHASE_DEFAULT_SORT = 'p.bill_date DESC'
+
+interface PurchasesFilterArgs {
+  search?: string
+  fyYear?: string
+  dateFrom?: string
+  dateTo?: string
+}
+
+export function buildPurchasesWhere({ search, fyYear, dateFrom, dateTo }: PurchasesFilterArgs) {
+  const where: string[] = []
+  const params: unknown[] = []
+  if (fyYear) { where.push('p.fy_year = ?'); params.push(fyYear) }
+  if (dateFrom) { where.push('p.bill_date >= ?'); params.push(dateFrom) }
+  if (dateTo) { where.push('p.bill_date <= ?'); params.push(dateTo) }
+  if (search) { const s = likeSearch(SEARCH_COLUMNS, search); where.push(s.clause); params.push(...s.params) }
+  return { where, params }
+}
+
+export async function fetchAllPurchasesForExport(
+  args: PurchasesFilterArgs & { sortBy?: string; sortDir?: 'ASC' | 'DESC' },
+) {
+  const { where, params } = buildPurchasesWhere(args)
+  const orderExpr = args.sortBy && PURCHASE_SORT_MAP[args.sortBy]
+    ? `${PURCHASE_SORT_MAP[args.sortBy]} ${args.sortDir === 'ASC' ? 'ASC' : 'DESC'}`
+    : PURCHASE_DEFAULT_SORT
+  const whereClause = where.length ? ` WHERE ${where.join(' AND ')}` : ''
+  const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_PURCHASE}${whereClause} ORDER BY ${orderExpr}`, params)
+  return rows.map(mapRow)
+}
+
 export const purchasesResolvers = {
   Query: {
-    async purchases(_: unknown, { fyYear, search }: { fyYear?: string; search?: string }, ctx: GqlContext) {
+    async purchases(
+      _: unknown,
+      { page, pageSize, search, sortBy, sortDir, fyYear, dateFrom, dateTo }:
+        { page?: number; pageSize?: number; search?: string; sortBy?: string; sortDir?: 'ASC' | 'DESC'; fyYear?: string; dateFrom?: string; dateTo?: string },
+      ctx: GqlContext,
+    ) {
       requireAuth(ctx)
-      const where: string[] = []
-      const params: unknown[] = []
-      if (fyYear) { where.push('p.fy_year = ?'); params.push(fyYear) }
-      if (search) { const s = likeSearch(SEARCH_COLUMNS, search); where.push(s.clause); params.push(...s.params) }
-      const sql = SELECT_PURCHASE + (where.length ? ` WHERE ${where.join(' AND ')}` : '') + ' ORDER BY p.bill_date DESC'
-      const [rows] = await pool.query<RowDataPacket[]>(sql, params)
-      return rows.map(mapRow)
+      const { where, params } = buildPurchasesWhere({ search, fyYear, dateFrom, dateTo })
+      const { items, totalCount, page: p, pageSize: ps, totalPages } = await paginate<RowDataPacket>(pool, {
+        baseSelect: SELECT_PURCHASE,
+        countSelect: COUNT_PURCHASE,
+        where, params,
+        sortMap: PURCHASE_SORT_MAP,
+        defaultSort: PURCHASE_DEFAULT_SORT,
+        sortBy, sortDir, page, pageSize,
+      })
+      return {
+        items: items.map(mapRow),
+        pageInfo: { page: p, pageSize: ps, totalCount, totalPages },
+      }
+    },
+    async purchasesFyYears(_: unknown, __: unknown, ctx: GqlContext) {
+      requireAuth(ctx)
+      const [rows] = await pool.query<RowDataPacket[]>('SELECT DISTINCT fy_year AS fyYear FROM purchases ORDER BY fy_year DESC')
+      return rows.map(r => r.fyYear)
+    },
+    async purchasesNextId(_: unknown, __: unknown, ctx: GqlContext) {
+      requireAuth(ctx)
+      const [rows] = await pool.query<RowDataPacket[]>('SELECT COALESCE(MAX(id), 0) + 1 AS nextId FROM purchases')
+      return rows[0].nextId
     },
     async purchase(_: unknown, { id }: { id: number }, ctx: GqlContext) {
       requireAuth(ctx)

@@ -15,8 +15,24 @@ export const purchasesTypeDefs = `#graphql
     fyYear: String!
   }
 
+  type PurchasePage {
+    items: [Purchase!]!
+    pageInfo: PageInfo!
+  }
+
   type Query {
-    purchases(fyYear: String, search: String): [Purchase!]!
+    purchases(
+      page: Int = 1
+      pageSize: Int = 20
+      search: String
+      sortBy: String
+      sortDir: SortDirection = DESC
+      fyYear: String
+      dateFrom: String
+      dateTo: String
+    ): PurchasePage!
+    purchasesFyYears: [String!]!
+    purchasesNextId: Int!
     purchase(id: Int!): Purchase
   }
 
