@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation } from '@apollo/client/react'
 import { format } from 'date-fns'
-import { KeyRound, Sun, Moon, Monitor } from 'lucide-react'
+import { KeyRound, Sun, Moon, Monitor, Check } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Field, FormInput } from '@/components/formSheet'
@@ -12,7 +12,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Switch } from '@/components/ui/switch'
 import { Separator } from '@/components/ui/separator'
 import { useAuth } from '@/context/authContext'
-import { useTheme, type Theme } from '@/context/themeContext'
+import { useTheme, type Theme, accentColors } from '@/context/themeContext'
 import { cn } from '@/lib/utils'
 import { MY_PROFILE, UPDATE_MY_PROFILE, CHANGE_PASSWORD } from '@/graphql/documents'
 
@@ -57,7 +57,7 @@ function loadNotificationPrefs() {
 }
 
 function PreferencesTab() {
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, accent, setAccent } = useTheme()
   const [prefs, setPrefs] = useState(loadNotificationPrefs)
 
   useEffect(() => {
@@ -96,6 +96,33 @@ function PreferencesTab() {
                 </button>
               )
             })}
+          </div>
+
+          <Separator className="my-4" />
+
+          <div>
+            <p className="text-sm font-medium text-foreground">Accent color</p>
+            <p className="text-xs text-muted-foreground mb-3">Pick the highlight color used across the app</p>
+            <div className="flex items-center gap-3">
+              {accentColors.map(opt => {
+                const isActive = accent === opt.value
+                return (
+                  <button
+                    key={opt.value}
+                    onClick={() => setAccent(opt.value)}
+                    title={opt.label}
+                    aria-label={opt.label}
+                    className={cn(
+                      'relative flex size-8 items-center justify-center rounded-full ring-offset-2 ring-offset-background transition-all',
+                      isActive ? 'ring-2 ring-foreground' : 'hover:scale-110',
+                    )}
+                    style={{ backgroundColor: opt.swatch }}
+                  >
+                    {isActive && <Check className="size-4 text-white drop-shadow" />}
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>
