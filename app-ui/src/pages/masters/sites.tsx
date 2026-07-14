@@ -54,6 +54,7 @@ export default function Sites() {
         bulkActions={bulkActions}
         searchable
         defaultPageSize={20}
+        exportFileName="sites"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

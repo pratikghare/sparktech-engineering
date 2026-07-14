@@ -65,6 +65,7 @@ export default function Expenses() {
         searchable
         dateKey="date"
         defaultPageSize={20}
+        exportFileName="site-expenses"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

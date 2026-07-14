@@ -66,6 +66,7 @@ export default function Purchases() {
         searchable
         dateKey="date"
         defaultPageSize={20}
+        exportFileName="purchases"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

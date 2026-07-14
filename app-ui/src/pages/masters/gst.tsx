@@ -49,6 +49,7 @@ export default function Gst() {
         rowActions={rowActions}
         searchable
         defaultPageSize={20}
+        exportFileName="gst-rates"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

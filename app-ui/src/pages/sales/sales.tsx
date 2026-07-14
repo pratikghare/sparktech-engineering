@@ -65,6 +65,7 @@ export default function Sales() {
         searchable
         dateKey="date"
         defaultPageSize={20}
+        exportFileName="sales"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

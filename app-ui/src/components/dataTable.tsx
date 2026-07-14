@@ -17,6 +17,9 @@ import {
   SearchIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  Settings2Icon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
 } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -32,6 +35,7 @@ import { cn } from '@/lib/utils'
 import type { RowAction, BulkAction } from '@/types/dataTable'
 import { DateRangePicker, type DateRange } from '@/components/dateRangePicker'
 import { Spinner } from '@/components/spinner'
+import { exportToExcel, exportToCsv } from '@/lib/exportData'
 
 interface DataTableProps<TData extends object> {
   data: TData[]
@@ -44,6 +48,8 @@ interface DataTableProps<TData extends object> {
   /** Key in each row that holds a DD.MM.YYYY date string — enables the date range picker */
   dateKey?: keyof TData
   isLoading?: boolean
+  /** Base file name (no extension) used when exporting via the Actions menu */
+  exportFileName?: string
 }
 
 export function DataTable<TData extends object>({
@@ -56,6 +62,7 @@ export function DataTable<TData extends object>({
   toolbar,
   dateKey,
   isLoading = false,
+  exportFileName = 'export',
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([])
   const [globalFilter, setGlobalFilter] = useState('')
@@ -212,6 +219,24 @@ export function DataTable<TData extends object>({
               }}
             />
           )}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
+              aria-label="Actions"
+            >
+              <Settings2Icon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="bottom" align="end" className="w-auto min-w-44">
+              <DropdownMenuItem onClick={() => exportToExcel(filteredData, columns, exportFileName)}>
+                <FileSpreadsheetIcon />
+                Export as Excel
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportToCsv(filteredData, columns, exportFileName)}>
+                <FileTextIcon />
+                Export as CSV
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           {toolbar}
         </div>
       </div>

@@ -65,6 +65,7 @@ export default function Inward() {
         searchable
         dateKey="date"
         defaultPageSize={20}
+        exportFileName="material-inward"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

@@ -65,6 +65,7 @@ export default function Payments() {
         searchable
         dateKey="date"
         defaultPageSize={20}
+        exportFileName="labour-payments"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

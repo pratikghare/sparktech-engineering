@@ -54,6 +54,7 @@ export default function Parties() {
         bulkActions={bulkActions}
         searchable
         defaultPageSize={20}
+        exportFileName="parties"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>

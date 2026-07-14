@@ -67,6 +67,7 @@ export default function Outward() {
         searchable
         dateKey="date"
         defaultPageSize={20}
+        exportFileName="outward-challans"
         isLoading={loading}
         toolbar={
           <Button onClick={() => { setFormMode('add'); setEditRow(null); setFormOpen(true) }}>
