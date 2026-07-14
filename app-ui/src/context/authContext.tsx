@@ -13,6 +13,7 @@ interface AuthContextValue {
   token: string | null
   login: (token: string, user: AuthUser) => void
   logout: () => void
+  updateUserName: (name: string) => void
   isAuthenticated: boolean
 }
 
@@ -49,8 +50,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     apolloClient.clearStore()
   }, [])
 
+  const updateUserName = useCallback((name: string) => {
+    setUser(prev => {
+      if (!prev) return prev
+      const next = { ...prev, name }
+      localStorage.setItem('auth_user', JSON.stringify(next))
+      return next
+    })
+  }, [])
+
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isAuthenticated: !!token }}>
+    <AuthContext.Provider value={{ user, token, login, logout, updateUserName, isAuthenticated: !!token }}>
       {children}
     </AuthContext.Provider>
   )

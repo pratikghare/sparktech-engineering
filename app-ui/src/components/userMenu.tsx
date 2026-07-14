@@ -19,14 +19,14 @@ const themeOptions: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'System', icon: Monitor },
 ]
 
-function UserAvatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' }) {
+export function UserAvatar({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
   const parts = name.trim().split(' ')
   const initials = parts.length >= 2 ? `${parts[0][0]}${parts[parts.length - 1][0]}` : name.slice(0, 2)
   return (
     <span
       className={cn(
         'inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground font-semibold select-none shrink-0 uppercase',
-        size === 'sm' ? 'size-7 text-xs' : 'size-9 text-sm',
+        size === 'sm' ? 'size-7 text-xs' : size === 'lg' ? 'size-14 text-lg' : 'size-9 text-sm',
       )}
     >
       {initials}

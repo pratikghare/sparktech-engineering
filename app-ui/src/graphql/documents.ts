@@ -17,6 +17,28 @@ export const ME = gql`
   }
 `
 
+export const MY_PROFILE = gql`
+  query MyProfile {
+    myProfile {
+      employeeId firstName lastName email phone designation siteName role lastLogin
+    }
+  }
+`
+
+export const UPDATE_MY_PROFILE = gql`
+  mutation UpdateMyProfile($input: UpdateMyProfileInput!) {
+    updateMyProfile(input: $input) {
+      employeeId firstName lastName email phone designation siteName role lastLogin
+    }
+  }
+`
+
+export const CHANGE_PASSWORD = gql`
+  mutation ChangePassword($currentPassword: String!, $newPassword: String!) {
+    changePassword(currentPassword: $currentPassword, newPassword: $newPassword)
+  }
+`
+
 // ── Pagination ───────────────────────────────────────────────────────
 
 export const PAGE_INFO_FIELDS = gql`
