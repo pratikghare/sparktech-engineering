@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { TrendingUp, TrendingDown, IndianRupee, ShoppingBag, Wrench, Package, Truck, HardHat } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Spinner } from '@/components/spinner'
+import { WelcomeBanner } from '@/components/welcomeBanner'
 import { DASHBOARD_STATS } from '@/graphql/documents'
 
 // ── Types ─────────────────────────────────────────────────────────────
@@ -148,13 +149,20 @@ export default function Dashboard() {
   }
 
   if (loading || !stats) {
-    return <Spinner className="h-48" size={24} />
+    return (
+      <div className="flex flex-col gap-4 pb-4 pt-2">
+        <WelcomeBanner />
+        <Spinner className="h-48" size={24} />
+      </div>
+    )
   }
 
   const netPL = stats.netPL
 
   return (
     <div className="flex flex-col gap-4 pb-4 pt-2">
+
+      <WelcomeBanner />
 
       {/* ── KPI row ──────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
