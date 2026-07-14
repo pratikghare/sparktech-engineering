@@ -1,5 +1,6 @@
 import { pool } from '../db/pool'
 import { RowDataPacket, ResultSetHeader, likeSearch, paginate } from '../db/helpers'
+import { logAudit } from '../db/audit'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_GST_RATE = `
@@ -72,27 +73,30 @@ export const gstRatesResolvers = {
 
   Mutation: {
     async createGstRate(_: unknown, { input }: { input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>(
         'INSERT INTO gst_rates (rate, type, cgst_rate, sgst_rate, igst_rate) VALUES (?, ?, ?, ?, ?)',
         [input.rate, input.type, input.cgstRate ?? null, input.sgstRate ?? null, input.igstRate ?? null],
       )
+      await logAudit(pool, { email: auth.email, action: 'CREATE', entity: 'GstRate', entityId: result.insertId, detail: `${input.rate}% ${input.type}` })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_GST_RATE} WHERE id = ?`, [result.insertId])
       return rows[0]
     },
     async updateGstRate(_: unknown, { id, input }: { id: number; input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>(
         'UPDATE gst_rates SET rate=?, type=?, cgst_rate=?, sgst_rate=?, igst_rate=? WHERE id=?',
         [input.rate, input.type, input.cgstRate ?? null, input.sgstRate ?? null, input.igstRate ?? null, id],
       )
       if (result.affectedRows === 0) return null
+      await logAudit(pool, { email: auth.email, action: 'UPDATE', entity: 'GstRate', entityId: id, detail: `${input.rate}% ${input.type}` })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_GST_RATE} WHERE id = ?`, [id])
       return rows[0]
     },
     async deleteGstRate(_: unknown, { id }: { id: number }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('DELETE FROM gst_rates WHERE id = ?', [id])
+      if (result.affectedRows > 0) await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'GstRate', entityId: id })
       return result.affectedRows > 0
     },
   },

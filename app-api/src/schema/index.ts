@@ -13,6 +13,10 @@ import { itemsTypeDefs } from './items'
 import { sitesTypeDefs } from './sites'
 import { gstRatesTypeDefs } from './gstRates'
 import { dashboardTypeDefs } from './dashboard'
+import { rolesTypeDefs } from './roles'
+import { usersTypeDefs } from './users'
+import { settingsTypeDefs } from './settings'
+import { auditLogsTypeDefs } from './auditLogs'
 
 export const typeDefs = mergeTypeDefs([
   paginationTypeDefs,
@@ -29,4 +33,8 @@ export const typeDefs = mergeTypeDefs([
   sitesTypeDefs,
   gstRatesTypeDefs,
   dashboardTypeDefs,
+  rolesTypeDefs,
+  usersTypeDefs,
+  settingsTypeDefs,
+  auditLogsTypeDefs,
 ])

@@ -498,3 +498,115 @@ export const DASHBOARD_STATS = gql`
     topCustomers(limit: 5) { partyName total count }
   }
 `
+
+// ── Administration: Roles ──────────────────────────────────────────────
+
+export const ROLES = gql`
+  query Roles($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection) {
+    roles(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir) {
+      items { id name description status userCount permissions { code name } }
+      pageInfo { ...PageInfoFields }
+    }
+  }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const ROLES_NEXT_ID = gql`
+  query RolesNextId { rolesNextId }
+`
+
+export const ALL_PERMISSIONS = gql`
+  query AllPermissions { allPermissions { code name } }
+`
+
+export const CREATE_ROLE = gql`
+  mutation CreateRole($input: RoleInput!) {
+    createRole(input: $input) { id name description status userCount permissions { code name } }
+  }
+`
+
+export const UPDATE_ROLE = gql`
+  mutation UpdateRole($id: Int!, $input: RoleInput!) {
+    updateRole(id: $id, input: $input) { id name description status userCount permissions { code name } }
+  }
+`
+
+export const DELETE_ROLE = gql`
+  mutation DeleteRole($id: Int!) { deleteRole(id: $id) }
+`
+
+export const SET_ROLE_PERMISSIONS = gql`
+  mutation SetRolePermissions($roleId: Int!, $codes: [String!]!) {
+    setRolePermissions(roleId: $roleId, codes: $codes) { id permissions { code name } }
+  }
+`
+
+// ── Administration: Users ──────────────────────────────────────────────
+
+export const USERS = gql`
+  query Users($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection) {
+    users(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir) {
+      items {
+        email employeeId firstName lastName phone designation roleId roleName status lastLogin
+      }
+      pageInfo { ...PageInfoFields }
+    }
+  }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const CREATE_USER = gql`
+  mutation CreateUser($input: CreateUserInput!) {
+    createUser(input: $input) {
+      email employeeId firstName lastName phone designation roleId roleName status lastLogin
+    }
+  }
+`
+
+export const UPDATE_USER = gql`
+  mutation UpdateUser($email: String!, $input: UpdateUserInput!) {
+    updateUser(email: $email, input: $input) {
+      email employeeId firstName lastName phone designation roleId roleName status lastLogin
+    }
+  }
+`
+
+export const DELETE_USER = gql`
+  mutation DeleteUser($email: String!) { deleteUser(email: $email) }
+`
+
+// ── Administration: Settings ───────────────────────────────────────────
+
+export const COMPANY_SETTINGS = gql`
+  query CompanySettings {
+    companySettings { companyName gstin address phone email updatedAt }
+  }
+`
+
+export const UPDATE_COMPANY_SETTINGS = gql`
+  mutation UpdateCompanySettings($input: UpdateCompanySettingsInput!) {
+    updateCompanySettings(input: $input) { companyName gstin address phone email updatedAt }
+  }
+`
+
+// ── Administration: Audit Logs ──────────────────────────────────────────
+
+export const AUDIT_LOGS = gql`
+  query AuditLogs(
+    $page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection,
+    $entity: String, $action: String, $dateFrom: String, $dateTo: String,
+  ) {
+    auditLogs(
+      page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir,
+      entity: $entity, action: $action, dateFrom: $dateFrom, dateTo: $dateTo,
+    ) {
+      items { id email action entity entityId detail createdAt }
+      pageInfo { ...PageInfoFields }
+    }
+  }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const AUDIT_ENTITIES = gql`
+  query AuditEntities { auditEntities }
+`

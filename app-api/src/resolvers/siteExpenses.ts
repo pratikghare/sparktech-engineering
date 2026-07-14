@@ -1,6 +1,7 @@
 import { pool } from '../db/pool'
 import { RowDataPacket, ResultSetHeader, resolvePartyId, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
+import { logAudit } from '../db/audit'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_SITE_EXPENSE = `
@@ -88,7 +89,7 @@ export const siteExpensesResolvers = {
 
   Mutation: {
     async createSiteExpense(_: unknown, { input }: { input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const partyId = await resolvePartyId(pool, input.partyName)
       const [result] = await pool.query<ResultSetHeader>(
         `INSERT INTO site_expenses (exp_date, party_id, party_name, item, qty, payment, gst_invoice, site_name)
@@ -96,11 +97,12 @@ export const siteExpensesResolvers = {
         [toDbDate(input.date), partyId, input.partyName ?? null, input.item, input.qty ?? null,
          input.payment ?? null, input.gstInvoice ?? null, input.siteName ?? null],
       )
+      await logAudit(pool, { email: auth.email, action: 'CREATE', entity: 'SiteExpense', entityId: result.insertId })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_SITE_EXPENSE} WHERE id = ?`, [result.insertId])
       return mapRow(rows[0])
     },
     async updateSiteExpense(_: unknown, { id, input }: { id: number; input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const partyId = await resolvePartyId(pool, input.partyName)
       const [result] = await pool.query<ResultSetHeader>(
         `UPDATE site_expenses SET exp_date=?, party_id=?, party_name=?, item=?, qty=?, payment=?, gst_invoice=?, site_name=?
@@ -109,18 +111,21 @@ export const siteExpensesResolvers = {
          input.payment ?? null, input.gstInvoice ?? null, input.siteName ?? null, id],
       )
       if (result.affectedRows === 0) return null
+      await logAudit(pool, { email: auth.email, action: 'UPDATE', entity: 'SiteExpense', entityId: id })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_SITE_EXPENSE} WHERE id = ?`, [id])
       return mapRow(rows[0])
     },
     async deleteSiteExpense(_: unknown, { id }: { id: number }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('DELETE FROM site_expenses WHERE id = ?', [id])
+      if (result.affectedRows > 0) await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'SiteExpense', entityId: id })
       return result.affectedRows > 0
     },
     async deleteSiteExpenses(_: unknown, { ids }: { ids: number[] }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       if (!ids.length) return true
       await pool.query('DELETE FROM site_expenses WHERE id IN (?)', [ids])
+      await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'SiteExpense', detail: `${ids.length} records: ${ids.join(', ')}` })
       return true
     },
   },

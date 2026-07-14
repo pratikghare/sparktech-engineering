@@ -1,6 +1,7 @@
 import { pool } from '../db/pool'
 import { RowDataPacket, ResultSetHeader, resolvePartyId, resolveGstRateId, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
+import { logAudit } from '../db/audit'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_SALE = `
@@ -109,7 +110,7 @@ export const salesResolvers = {
 
   Mutation: {
     async createSale(_: unknown, { input }: { input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const partyId = await resolvePartyId(pool, input.partyName)
       const gstRateId = await resolveGstRateId(pool, input.gstRate, input.igst)
       const [result] = await pool.query<ResultSetHeader>(
@@ -119,11 +120,12 @@ export const salesResolvers = {
          input.taxableAmount ?? null, gstRateId, input.cgst ?? null, input.sgst ?? null, input.igst ?? null,
          input.totalAmount ?? null, input.fyYear],
       )
+      await logAudit(pool, { email: auth.email, action: 'CREATE', entity: 'Sale', entityId: result.insertId, detail: input.billNo })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_SALE} WHERE s.id = ?`, [result.insertId])
       return mapRow(rows[0])
     },
     async updateSale(_: unknown, { id, input }: { id: number; input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const partyId = await resolvePartyId(pool, input.partyName)
       const gstRateId = await resolveGstRateId(pool, input.gstRate, input.igst)
       const [result] = await pool.query<ResultSetHeader>(
@@ -135,18 +137,21 @@ export const salesResolvers = {
          input.totalAmount ?? null, input.fyYear, id],
       )
       if (result.affectedRows === 0) return null
+      await logAudit(pool, { email: auth.email, action: 'UPDATE', entity: 'Sale', entityId: id, detail: input.billNo })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_SALE} WHERE s.id = ?`, [id])
       return mapRow(rows[0])
     },
     async deleteSale(_: unknown, { id }: { id: number }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('DELETE FROM sales WHERE id = ?', [id])
+      if (result.affectedRows > 0) await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'Sale', entityId: id })
       return result.affectedRows > 0
     },
     async deleteSales(_: unknown, { ids }: { ids: number[] }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       if (!ids.length) return true
       await pool.query('DELETE FROM sales WHERE id IN (?)', [ids])
+      await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'Sale', detail: `${ids.length} records: ${ids.join(', ')}` })
       return true
     },
   },

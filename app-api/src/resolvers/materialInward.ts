@@ -1,6 +1,7 @@
 import { pool } from '../db/pool'
 import { RowDataPacket, ResultSetHeader, resolvePartyId, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
+import { logAudit } from '../db/audit'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_MATERIAL = `
@@ -88,7 +89,7 @@ export const materialInwardResolvers = {
 
   Mutation: {
     async createMaterialInward(_: unknown, { input }: { input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const partyId = await resolvePartyId(pool, input.partyName)
       const [result] = await pool.query<ResultSetHeader>(
         `INSERT INTO material_inward (in_date, party_id, party_name, description, qty, unit, rate, payment, site_name)
@@ -96,11 +97,12 @@ export const materialInwardResolvers = {
         [toDbDate(input.date), partyId, input.partyName ?? null, input.description, input.qty ?? null,
          input.unit ?? null, input.rate ?? null, input.payment ?? null, input.siteName ?? null],
       )
+      await logAudit(pool, { email: auth.email, action: 'CREATE', entity: 'MaterialInward', entityId: result.insertId })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_MATERIAL} WHERE id = ?`, [result.insertId])
       return mapRow(rows[0])
     },
     async updateMaterialInward(_: unknown, { id, input }: { id: number; input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const partyId = await resolvePartyId(pool, input.partyName)
       const [result] = await pool.query<ResultSetHeader>(
         `UPDATE material_inward SET in_date=?, party_id=?, party_name=?, description=?, qty=?, unit=?, rate=?, payment=?, site_name=?
@@ -109,18 +111,21 @@ export const materialInwardResolvers = {
          input.unit ?? null, input.rate ?? null, input.payment ?? null, input.siteName ?? null, id],
       )
       if (result.affectedRows === 0) return null
+      await logAudit(pool, { email: auth.email, action: 'UPDATE', entity: 'MaterialInward', entityId: id })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_MATERIAL} WHERE id = ?`, [id])
       return mapRow(rows[0])
     },
     async deleteMaterialInward(_: unknown, { id }: { id: number }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('DELETE FROM material_inward WHERE id = ?', [id])
+      if (result.affectedRows > 0) await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'MaterialInward', entityId: id })
       return result.affectedRows > 0
     },
     async deleteMaterialInwards(_: unknown, { ids }: { ids: number[] }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       if (!ids.length) return true
       await pool.query('DELETE FROM material_inward WHERE id IN (?)', [ids])
+      await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'MaterialInward', detail: `${ids.length} records: ${ids.join(', ')}` })
       return true
     },
   },

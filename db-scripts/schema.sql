@@ -92,6 +92,21 @@ CREATE TABLE audit_logs (
   CONSTRAINT fk_audit_user FOREIGN KEY (email) REFERENCES users(email)
 );
 
+-- Single-row company profile. id is pinned to 1 so every read/write targets the same row.
+CREATE TABLE settings (
+  id TINYINT UNSIGNED NOT NULL PRIMARY KEY DEFAULT 1,
+  company_name VARCHAR(190) NOT NULL,
+  gstin VARCHAR(20) NULL,
+  address VARCHAR(500) NULL,
+  phone VARCHAR(30) NULL,
+  email VARCHAR(190) NULL,
+  updated_by VARCHAR(255),
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT chk_settings_singleton CHECK (id = 1)
+);
+
+INSERT INTO settings (id, company_name) VALUES (1, 'Sparktech Engineering');
+
 CREATE TABLE attendance (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   employee_id VARCHAR(50) NOT NULL,

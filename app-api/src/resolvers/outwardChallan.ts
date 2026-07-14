@@ -1,6 +1,7 @@
 import { pool } from '../db/pool'
 import { RowDataPacket, ResultSetHeader, resolvePartyId, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
+import { logAudit } from '../db/audit'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_OUTWARD = `
@@ -97,7 +98,7 @@ export const outwardChallanResolvers = {
 
   Mutation: {
     async createOutwardChallan(_: unknown, { input }: { input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const partyId = await resolvePartyId(pool, input.partyName)
       const challanNo = await nextChallanNo()
       const [result] = await pool.query<ResultSetHeader>(
@@ -106,11 +107,12 @@ export const outwardChallanResolvers = {
         [challanNo, toDbDate(input.date), input.description, input.qty ?? null, input.thickness ?? null,
          partyId, input.partyName, input.inputWtPerPc ?? null, input.totalWt ?? null, input.rate ?? null, input.total ?? null],
       )
+      await logAudit(pool, { email: auth.email, action: 'CREATE', entity: 'OutwardChallan', entityId: result.insertId, detail: String(challanNo) })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_OUTWARD} WHERE id = ?`, [result.insertId])
       return mapRow(rows[0])
     },
     async updateOutwardChallan(_: unknown, { id, input }: { id: number; input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const partyId = await resolvePartyId(pool, input.partyName)
       const [result] = await pool.query<ResultSetHeader>(
         `UPDATE outward_challan SET out_date=?, description=?, qty=?, thickness=?, party_id=?, party_name=?,
@@ -120,18 +122,21 @@ export const outwardChallanResolvers = {
          partyId, input.partyName, input.inputWtPerPc ?? null, input.totalWt ?? null, input.rate ?? null, input.total ?? null, id],
       )
       if (result.affectedRows === 0) return null
+      await logAudit(pool, { email: auth.email, action: 'UPDATE', entity: 'OutwardChallan', entityId: id })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_OUTWARD} WHERE id = ?`, [id])
       return mapRow(rows[0])
     },
     async deleteOutwardChallan(_: unknown, { id }: { id: number }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('DELETE FROM outward_challan WHERE id = ?', [id])
+      if (result.affectedRows > 0) await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'OutwardChallan', entityId: id })
       return result.affectedRows > 0
     },
     async deleteOutwardChallans(_: unknown, { ids }: { ids: number[] }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       if (!ids.length) return true
       await pool.query('DELETE FROM outward_challan WHERE id IN (?)', [ids])
+      await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'OutwardChallan', detail: `${ids.length} records: ${ids.join(', ')}` })
       return true
     },
   },

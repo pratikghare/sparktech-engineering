@@ -1,6 +1,7 @@
 import { pool } from '../db/pool'
 import { RowDataPacket, ResultSetHeader, likeSearch, paginate } from '../db/helpers'
 import { toDbDate, fromDbDate } from '../db/dates'
+import { logAudit } from '../db/audit'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_LABOUR = `
@@ -93,18 +94,19 @@ export const labourResolvers = {
 
   Mutation: {
     async createLabour(_: unknown, { input }: { input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>(
         `INSERT INTO labour_payments (pay_date, labour, no_of_labour, work, rate_per_day, payment, site_name)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [toDbDate(input.date), input.labour, input.noOfLabour ?? null, input.work ?? null,
          input.ratePerDay ?? null, input.payment ?? null, input.siteName ?? null],
       )
+      await logAudit(pool, { email: auth.email, action: 'CREATE', entity: 'Labour', entityId: result.insertId })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_LABOUR} WHERE id = ?`, [result.insertId])
       return mapRow(rows[0])
     },
     async updateLabour(_: unknown, { id, input }: { id: number; input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>(
         `UPDATE labour_payments SET pay_date=?, labour=?, no_of_labour=?, work=?, rate_per_day=?, payment=?, site_name=?
          WHERE id=?`,
@@ -112,18 +114,21 @@ export const labourResolvers = {
          input.ratePerDay ?? null, input.payment ?? null, input.siteName ?? null, id],
       )
       if (result.affectedRows === 0) return null
+      await logAudit(pool, { email: auth.email, action: 'UPDATE', entity: 'Labour', entityId: id })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_LABOUR} WHERE id = ?`, [id])
       return mapRow(rows[0])
     },
     async deleteLabour(_: unknown, { id }: { id: number }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('DELETE FROM labour_payments WHERE id = ?', [id])
+      if (result.affectedRows > 0) await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'Labour', entityId: id })
       return result.affectedRows > 0
     },
     async deleteLabours(_: unknown, { ids }: { ids: number[] }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       if (!ids.length) return true
       await pool.query('DELETE FROM labour_payments WHERE id IN (?)', [ids])
+      await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'Labour', detail: `${ids.length} records: ${ids.join(', ')}` })
       return true
     },
   },

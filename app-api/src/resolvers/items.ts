@@ -1,5 +1,6 @@
 import { pool } from '../db/pool'
 import { RowDataPacket, ResultSetHeader, likeSearch, paginate } from '../db/helpers'
+import { logAudit } from '../db/audit'
 import { requireAuth, type GqlContext } from '../auth'
 
 const SELECT_ITEM = 'SELECT id, name, category FROM items'
@@ -68,21 +69,24 @@ export const itemsResolvers = {
 
   Mutation: {
     async createItem(_: unknown, { input }: { input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('INSERT INTO items (name, category) VALUES (?, ?)', [input.name, input.category])
+      await logAudit(pool, { email: auth.email, action: 'CREATE', entity: 'Item', entityId: result.insertId, detail: input.name })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_ITEM} WHERE id = ?`, [result.insertId])
       return rows[0]
     },
     async updateItem(_: unknown, { id, input }: { id: number; input: any }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('UPDATE items SET name=?, category=? WHERE id=?', [input.name, input.category, id])
       if (result.affectedRows === 0) return null
+      await logAudit(pool, { email: auth.email, action: 'UPDATE', entity: 'Item', entityId: id, detail: input.name })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_ITEM} WHERE id = ?`, [id])
       return rows[0]
     },
     async deleteItem(_: unknown, { id }: { id: number }, ctx: GqlContext) {
-      requireAuth(ctx)
+      const auth = requireAuth(ctx)
       const [result] = await pool.query<ResultSetHeader>('DELETE FROM items WHERE id = ?', [id])
+      if (result.affectedRows > 0) await logAudit(pool, { email: auth.email, action: 'DELETE', entity: 'Item', entityId: id })
       return result.affectedRows > 0
     },
   },
