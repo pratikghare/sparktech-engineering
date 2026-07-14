@@ -216,11 +216,11 @@ export function DataTable<TData extends object>({
   }
 
   return (
-    <div className="flex flex-col gap-3 flex-1 min-h-0">
+    <div className="flex flex-col gap-3 flex-1 min-h-0 min-w-0">
       {/* Toolbar — search + Filters popover + Actions menu, always visible */}
       <div className="flex items-center gap-2 flex-wrap min-h-8 shrink-0">
         {searchable && (
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-40">
             <SearchIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
             <Input
               placeholder="Search..."
@@ -280,7 +280,7 @@ export function DataTable<TData extends object>({
       </div>
 
       {/* Table — flex-1 so it fills all remaining height between toolbar and pagination */}
-      <div className="rounded-lg border overflow-hidden flex-1 min-h-0 flex flex-col">
+      <div className="rounded-lg border overflow-hidden flex-1 min-h-0 min-w-0 flex flex-col">
         <div className="flex-1 min-h-0 overflow-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-muted border-b sticky top-0 z-10">
@@ -366,7 +366,7 @@ export function DataTable<TData extends object>({
                       <td
                         key={cell.id}
                         className={cn(
-                          'px-3 py-2.5',
+                          'px-3 py-2.5 whitespace-nowrap',
                           cell.column.columnDef.meta?.align === 'right' && 'text-right',
                           cell.column.columnDef.meta?.align === 'center' && 'text-center',
                           cell.column.id === '__select__' && 'w-10',

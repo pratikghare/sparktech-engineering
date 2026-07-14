@@ -58,9 +58,9 @@ function AppLayout() {
           </div>
         </header>
 
-        <div className="flex flex-1 flex-col min-h-0 overflow-hidden">
-          <div className="flex flex-1 flex-col min-h-0 overflow-y-auto px-4 py-2 gap-3">
-            <div className="flex flex-1 flex-col min-h-0">
+        <div className="flex flex-1 flex-col min-h-0 min-w-0 overflow-hidden">
+          <div className="flex flex-1 flex-col min-h-0 min-w-0 overflow-y-auto px-4 py-2 gap-3">
+            <div className="flex flex-1 flex-col min-h-0 min-w-0">
               <Suspense fallback={<Spinner className="h-full" size={28} />}>
                 <Routes>
                   {Object.entries(routeComponents).map(([path, Component]) => (
