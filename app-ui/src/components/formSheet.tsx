@@ -193,7 +193,7 @@ export function FormDatePicker({ value, onChange, placeholder = 'Pick a date', d
         <Popover.Positioner side="bottom" align="start" sideOffset={4} className="z-[60]">
           <Popover.Popup
             className={cn(
-              'rounded-lg border bg-popover shadow-md ring-1 ring-foreground/10',
+              'rounded-lg border bg-popover shadow-md shadow-black/10 dark:shadow-black/40 ring-1 ring-foreground/10',
               'origin-(--transform-origin)',
               'data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
               'data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
