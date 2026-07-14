@@ -14,9 +14,9 @@ import {
   SearchIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  Settings2Icon,
+  DownloadIcon,
   FileSpreadsheetIcon,
-  FileTextIcon,
+  Table2Icon,
   LoaderCircleIcon,
 } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -246,28 +246,52 @@ export function DataTable<TData extends object>({
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={cn(buttonVariants({ variant: 'outline', size: 'icon' }))}
-                aria-label="Actions"
+                aria-label="Export"
               >
-                <Settings2Icon />
+                <DownloadIcon />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="bottom" align="end" className="w-auto min-w-52">
-                <DropdownMenuItem onClick={() => runExport('xlsx')} disabled={!!exportingKey}>
-                  {exportingKey === 'xlsx-flat' ? <LoaderCircleIcon className="animate-spin" /> : <FileSpreadsheetIcon />}
+                <DropdownMenuItem
+                  onClick={() => runExport('xlsx')}
+                  disabled={!!exportingKey}
+                  className="focus:bg-emerald-50 dark:focus:bg-emerald-950/40"
+                >
+                  {exportingKey === 'xlsx-flat'
+                    ? <LoaderCircleIcon className="animate-spin !text-emerald-600 dark:!text-emerald-400" />
+                    : <FileSpreadsheetIcon className="!text-emerald-600 dark:!text-emerald-400" />}
                   Export as Excel
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => runExport('csv')} disabled={!!exportingKey}>
-                  {exportingKey === 'csv-flat' ? <LoaderCircleIcon className="animate-spin" /> : <FileTextIcon />}
+                <DropdownMenuItem
+                  onClick={() => runExport('csv')}
+                  disabled={!!exportingKey}
+                  className="focus:bg-blue-50 dark:focus:bg-blue-950/40"
+                >
+                  {exportingKey === 'csv-flat'
+                    ? <LoaderCircleIcon className="animate-spin !text-blue-600 dark:!text-blue-400" />
+                    : <Table2Icon className="!text-blue-600 dark:!text-blue-400" />}
                   Export as CSV
                 </DropdownMenuItem>
                 {billedExport && (
                   <>
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={() => runExport('xlsx', 'by-fy')} disabled={!!exportingKey}>
-                      {exportingKey === 'xlsx-by-fy' ? <LoaderCircleIcon className="animate-spin" /> : <FileSpreadsheetIcon />}
+                    <DropdownMenuItem
+                      onClick={() => runExport('xlsx', 'by-fy')}
+                      disabled={!!exportingKey}
+                      className="focus:bg-emerald-50 dark:focus:bg-emerald-950/40"
+                    >
+                      {exportingKey === 'xlsx-by-fy'
+                        ? <LoaderCircleIcon className="animate-spin !text-emerald-600 dark:!text-emerald-400" />
+                        : <FileSpreadsheetIcon className="!text-emerald-600 dark:!text-emerald-400" />}
                       Export as Excel (by FY)
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => runExport('csv', 'by-fy')} disabled={!!exportingKey}>
-                      {exportingKey === 'csv-by-fy' ? <LoaderCircleIcon className="animate-spin" /> : <FileTextIcon />}
+                    <DropdownMenuItem
+                      onClick={() => runExport('csv', 'by-fy')}
+                      disabled={!!exportingKey}
+                      className="focus:bg-blue-50 dark:focus:bg-blue-950/40"
+                    >
+                      {exportingKey === 'csv-by-fy'
+                        ? <LoaderCircleIcon className="animate-spin !text-blue-600 dark:!text-blue-400" />
+                        : <Table2Icon className="!text-blue-600 dark:!text-blue-400" />}
                       Export as CSV (by FY)
                     </DropdownMenuItem>
                   </>
