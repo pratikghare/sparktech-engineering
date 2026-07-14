@@ -6,6 +6,12 @@ export async function resolvePartyId(pool: Pool, partyName: string | null | unde
   return rows.length ? rows[0].id : null
 }
 
+export async function resolveSiteId(pool: Pool, siteName: string | null | undefined): Promise<number | null> {
+  if (!siteName) return null
+  const [rows] = await pool.query<RowDataPacket[]>('SELECT id FROM sites WHERE name = ? LIMIT 1', [siteName])
+  return rows.length ? rows[0].id : null
+}
+
 export async function resolveGstRateId(pool: Pool, rate: number | null | undefined, igst: number | null | undefined): Promise<number | null> {
   if (rate == null) return null
   const [rows] = await pool.query<RowDataPacket[]>('SELECT id, type FROM gst_rates WHERE rate = ?', [rate])

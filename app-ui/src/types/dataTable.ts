@@ -14,6 +14,8 @@ export interface RowAction<TData> {
   onClick: (row: TData) => void
   variant?: 'default' | 'destructive'
   separator?: boolean
+  /** Hide this action for a given row, e.g. only allow Approve on PENDING requests. */
+  hidden?: (row: TData) => boolean
 }
 
 export interface BulkAction<TData> {

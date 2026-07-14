@@ -17,6 +17,9 @@ import { rolesTypeDefs } from './roles'
 import { usersTypeDefs } from './users'
 import { settingsTypeDefs } from './settings'
 import { auditLogsTypeDefs } from './auditLogs'
+import { employeesTypeDefs } from './employees'
+import { attendanceTypeDefs } from './attendance'
+import { leaveRequestsTypeDefs } from './leaveRequests'
 
 export const typeDefs = mergeTypeDefs([
   paginationTypeDefs,
@@ -37,4 +40,7 @@ export const typeDefs = mergeTypeDefs([
   usersTypeDefs,
   settingsTypeDefs,
   auditLogsTypeDefs,
+  employeesTypeDefs,
+  attendanceTypeDefs,
+  leaveRequestsTypeDefs,
 ])

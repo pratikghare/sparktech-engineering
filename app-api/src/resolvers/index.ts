@@ -16,6 +16,9 @@ import { rolesResolvers } from './roles'
 import { usersResolvers } from './users'
 import { settingsResolvers } from './settings'
 import { auditLogsResolvers } from './auditLogs'
+import { employeesResolvers } from './employees'
+import { attendanceResolvers } from './attendance'
+import { leaveRequestsResolvers } from './leaveRequests'
 
 export const resolvers = mergeResolvers([
   authResolvers,
@@ -35,4 +38,7 @@ export const resolvers = mergeResolvers([
   usersResolvers,
   settingsResolvers,
   auditLogsResolvers,
+  employeesResolvers,
+  attendanceResolvers,
+  leaveRequestsResolvers,
 ])

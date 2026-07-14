@@ -121,6 +121,28 @@ CREATE TABLE attendance (
   CONSTRAINT fk_attendance_employee FOREIGN KEY (employee_id) REFERENCES employees(id)
 );
 
+-- Leave allocations (12 casual / 12 sick / 15 paid days per year) are fixed
+-- constants in the resolver, not a table — there's exactly one policy today.
+CREATE TABLE leave_requests (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  employee_id VARCHAR(50) NOT NULL,
+  leave_type ENUM('CASUAL','SICK','PAID','UNPAID') NOT NULL DEFAULT 'CASUAL',
+  start_date DATE NOT NULL,
+  end_date DATE NOT NULL,
+  days INT NOT NULL,
+  reason VARCHAR(500) NULL,
+  status ENUM('PENDING','APPROVED','REJECTED','CANCELLED') NOT NULL DEFAULT 'PENDING',
+  approved_by VARCHAR(255) NULL,
+  approved_at DATETIME NULL,
+  remarks VARCHAR(500) NULL,
+  created_by VARCHAR(255) NULL,
+  updated_by VARCHAR(255) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_leave_employee (employee_id),
+  CONSTRAINT fk_leave_employee FOREIGN KEY (employee_id) REFERENCES employees(id)
+);
+
 -- MASTERS
 -- gstin is NOT unique: real data has the same GSTIN under multiple party
 -- records (typo'd name variants of one company, and at least one case of

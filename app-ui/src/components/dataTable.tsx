@@ -160,19 +160,21 @@ export function DataTable<TData extends object>({
               <MoreHorizontalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent side="bottom" align="end" className="w-auto min-w-40">
-              {rowActions!.flatMap((action, i) => [
-                ...(action.separator && i > 0
-                  ? [<DropdownMenuSeparator key={`sep-${i}`} />]
-                  : []),
-                <DropdownMenuItem
-                  key={action.label}
-                  variant={action.variant === 'destructive' ? 'destructive' : 'default'}
-                  onClick={() => action.onClick(row.original)}
-                >
-                  {action.icon}
-                  {action.label}
-                </DropdownMenuItem>,
-              ])}
+              {rowActions!
+                .filter((action) => !action.hidden || !action.hidden(row.original))
+                .flatMap((action, i) => [
+                  ...(action.separator && i > 0
+                    ? [<DropdownMenuSeparator key={`sep-${i}`} />]
+                    : []),
+                  <DropdownMenuItem
+                    key={action.label}
+                    variant={action.variant === 'destructive' ? 'destructive' : 'default'}
+                    onClick={() => action.onClick(row.original)}
+                  >
+                    {action.icon}
+                    {action.label}
+                  </DropdownMenuItem>,
+                ])}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

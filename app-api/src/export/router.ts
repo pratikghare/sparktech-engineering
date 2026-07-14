@@ -17,6 +17,9 @@ import { fetchAllPartiesForExport } from '../resolvers/parties'
 import { fetchAllItemsForExport } from '../resolvers/items'
 import { fetchAllSitesForExport } from '../resolvers/sites'
 import { fetchAllGstRatesForExport } from '../resolvers/gstRates'
+import { fetchAllEmployeesForExport } from '../resolvers/employees'
+import { fetchAllAttendanceForExport } from '../resolvers/attendance'
+import { fetchAllLeaveRequestsForExport } from '../resolvers/leaveRequests'
 
 const CORS_ORIGINS = ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175', 'http://localhost:3000']
 
@@ -147,6 +150,35 @@ const GST_RATE_COLUMNS: ColumnSpec[] = [
   { key: 'igstRate', label: 'IGST' },
 ]
 
+const EMPLOYEE_COLUMNS: ColumnSpec[] = [
+  { key: 'id', label: 'Employee ID' },
+  { key: 'firstName', label: 'First Name' },
+  { key: 'lastName', label: 'Last Name' },
+  { key: 'email', label: 'Email' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'designation', label: 'Designation' },
+  { key: 'siteName', label: 'Site' },
+  { key: 'status', label: 'Status' },
+]
+
+const ATTENDANCE_COLUMNS: ColumnSpec[] = [
+  { key: 'date', label: 'Date' },
+  { key: 'employeeName', label: 'Employee' },
+  { key: 'status', label: 'Status' },
+  { key: 'remarks', label: 'Remarks' },
+]
+
+const LEAVE_REQUEST_COLUMNS: ColumnSpec[] = [
+  { key: 'employeeName', label: 'Employee' },
+  { key: 'leaveType', label: 'Leave Type' },
+  { key: 'startDate', label: 'Start Date' },
+  { key: 'endDate', label: 'End Date' },
+  { key: 'days', label: 'Days' },
+  { key: 'reason', label: 'Reason' },
+  { key: 'status', label: 'Status' },
+  { key: 'approvedBy', label: 'Approved By' },
+]
+
 export const exportRouter: Router = express.Router()
 
 // Content-Disposition isn't in the default CORS-safelisted response headers, so the
@@ -223,4 +255,19 @@ exportRouter.get('/sites', async (req, res) => {
 exportRouter.get('/gst-rates', async (req, res) => {
   const args = { search: str(req.query.search), sortBy: str(req.query.sortBy), sortDir: parseSortDir(req.query.sortDir) }
   await handleFlatExport(res, fetchAllGstRatesForExport, args, GST_RATE_COLUMNS, 'gst-rates', parseFormat(req))
+})
+
+exportRouter.get('/employees', async (req, res) => {
+  const args = { search: str(req.query.search), sortBy: str(req.query.sortBy), sortDir: parseSortDir(req.query.sortDir) }
+  await handleFlatExport(res, fetchAllEmployeesForExport, args, EMPLOYEE_COLUMNS, 'employees', parseFormat(req))
+})
+
+exportRouter.get('/attendance', async (req, res) => {
+  const args = { search: str(req.query.search), sortBy: str(req.query.sortBy), sortDir: parseSortDir(req.query.sortDir), dateFrom: str(req.query.dateFrom), dateTo: str(req.query.dateTo) }
+  await handleFlatExport(res, fetchAllAttendanceForExport, args, ATTENDANCE_COLUMNS, 'attendance', parseFormat(req))
+})
+
+exportRouter.get('/leave-requests', async (req, res) => {
+  const args = { search: str(req.query.search), sortBy: str(req.query.sortBy), sortDir: parseSortDir(req.query.sortDir), status: str(req.query.status), dateFrom: str(req.query.dateFrom), dateTo: str(req.query.dateTo) }
+  await handleFlatExport(res, fetchAllLeaveRequestsForExport, args, LEAVE_REQUEST_COLUMNS, 'leave-requests', parseFormat(req))
 })

@@ -610,3 +610,119 @@ export const AUDIT_LOGS = gql`
 export const AUDIT_ENTITIES = gql`
   query AuditEntities { auditEntities }
 `
+
+// ── Workforce: Employees ─────────────────────────────────────────────────
+
+export const EMPLOYEES = gql`
+  query Employees($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection) {
+    employees(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir) {
+      items { id firstName lastName email phone designation siteName status }
+      pageInfo { ...PageInfoFields }
+    }
+  }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const EMPLOYEES_NEXT_ID = gql`
+  query EmployeesNextId { employeesNextId }
+`
+
+export const CREATE_EMPLOYEE = gql`
+  mutation CreateEmployee($input: EmployeeInput!) {
+    createEmployee(input: $input) { id firstName lastName email phone designation siteName status }
+  }
+`
+
+export const UPDATE_EMPLOYEE = gql`
+  mutation UpdateEmployee($id: String!, $input: EmployeeInput!) {
+    updateEmployee(id: $id, input: $input) { id firstName lastName email phone designation siteName status }
+  }
+`
+
+export const DELETE_EMPLOYEE = gql`
+  mutation DeleteEmployee($id: String!) { deleteEmployee(id: $id) }
+`
+
+// ── Workforce: Attendance ────────────────────────────────────────────────
+
+export const ATTENDANCE = gql`
+  query Attendance($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection, $dateFrom: String, $dateTo: String) {
+    attendance(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir, dateFrom: $dateFrom, dateTo: $dateTo) {
+      items { id employeeId employeeName date status remarks }
+      pageInfo { ...PageInfoFields }
+    }
+  }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const CREATE_ATTENDANCE = gql`
+  mutation CreateAttendance($input: AttendanceInput!) {
+    createAttendance(input: $input) { id employeeId employeeName date status remarks }
+  }
+`
+
+export const UPDATE_ATTENDANCE = gql`
+  mutation UpdateAttendance($id: Int!, $input: AttendanceInput!) {
+    updateAttendance(id: $id, input: $input) { id employeeId employeeName date status remarks }
+  }
+`
+
+export const DELETE_ATTENDANCE = gql`
+  mutation DeleteAttendance($id: Int!) { deleteAttendance(id: $id) }
+`
+
+export const DELETE_ATTENDANCES = gql`
+  mutation DeleteAttendances($ids: [Int!]!) { deleteAttendances(ids: $ids) }
+`
+
+// ── Workforce: Leave ──────────────────────────────────────────────────────
+
+export const LEAVE_REQUESTS = gql`
+  query LeaveRequests($page: Int, $pageSize: Int, $search: String, $sortBy: String, $sortDir: SortDirection, $status: String, $dateFrom: String, $dateTo: String) {
+    leaveRequests(page: $page, pageSize: $pageSize, search: $search, sortBy: $sortBy, sortDir: $sortDir, status: $status, dateFrom: $dateFrom, dateTo: $dateTo) {
+      items { id employeeId employeeName leaveType startDate endDate days reason status approvedBy approvedAt remarks }
+      pageInfo { ...PageInfoFields }
+    }
+  }
+  ${PAGE_INFO_FIELDS}
+`
+
+export const LEAVE_BALANCES = gql`
+  query LeaveBalances($employeeId: String) {
+    leaveBalances(employeeId: $employeeId) { leaveType allocated used remaining }
+  }
+`
+
+export const CREATE_LEAVE_REQUEST = gql`
+  mutation CreateLeaveRequest($input: LeaveRequestInput!) {
+    createLeaveRequest(input: $input) { id employeeId employeeName leaveType startDate endDate days reason status approvedBy approvedAt remarks }
+  }
+`
+
+export const UPDATE_LEAVE_REQUEST = gql`
+  mutation UpdateLeaveRequest($id: Int!, $input: LeaveRequestInput!) {
+    updateLeaveRequest(id: $id, input: $input) { id employeeId employeeName leaveType startDate endDate days reason status approvedBy approvedAt remarks }
+  }
+`
+
+export const DELETE_LEAVE_REQUEST = gql`
+  mutation DeleteLeaveRequest($id: Int!) { deleteLeaveRequest(id: $id) }
+`
+
+export const APPROVE_LEAVE_REQUEST = gql`
+  mutation ApproveLeaveRequest($id: Int!, $remarks: String) {
+    approveLeaveRequest(id: $id, remarks: $remarks) { id status approvedBy approvedAt remarks }
+  }
+`
+
+export const REJECT_LEAVE_REQUEST = gql`
+  mutation RejectLeaveRequest($id: Int!, $remarks: String) {
+    rejectLeaveRequest(id: $id, remarks: $remarks) { id status approvedBy approvedAt remarks }
+  }
+`
+
+export const CANCEL_LEAVE_REQUEST = gql`
+  mutation CancelLeaveRequest($id: Int!) {
+    cancelLeaveRequest(id: $id) { id status }
+  }
+`
