@@ -1,7 +1,8 @@
 import { ApolloClient, InMemoryCache, createHttpLink, from } from '@apollo/client/core'
 import { setContext } from '@apollo/client/link/context'
+import { API_BASE_URL } from './apiBase'
 
-const httpLink = createHttpLink({ uri: 'http://localhost:8877/graphql' })
+const httpLink = createHttpLink({ uri: `${API_BASE_URL}/graphql` })
 
 const authLink = setContext((_, { headers }) => {
   const token = localStorage.getItem('auth_token')

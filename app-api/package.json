@@ -1,7 +1,7 @@
 {
   "name": "app-api",
   "version": "1.0.0",
-  "description": "Sparktech Engineering API — Express health check + GraphQL, backed by MySQL",
+  "description": "Sparktech Engineering API — Express health check + GraphQL, backed by Cloudflare D1",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
@@ -17,8 +17,7 @@
     "exceljs": "^4.4.0",
     "express": "^5.0.1",
     "graphql": "^16.9.0",
-    "jsonwebtoken": "^9.0.3",
-    "mysql2": "^3.11.4"
+    "jsonwebtoken": "^9.0.3"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",

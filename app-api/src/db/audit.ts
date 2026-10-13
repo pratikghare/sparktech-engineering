@@ -1,4 +1,4 @@
-import type { Pool } from 'mysql2/promise'
+import type { Pool } from './pool'
 
 export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE'
 

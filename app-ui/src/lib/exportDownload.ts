@@ -1,4 +1,6 @@
-const EXPORT_BASE_URL = 'http://localhost:8877/export'
+import { API_BASE_URL } from './apiBase'
+
+const EXPORT_BASE_URL = `${API_BASE_URL}/export`
 
 export interface ExportParams {
   search?: string

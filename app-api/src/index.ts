@@ -7,6 +7,7 @@ import { typeDefs } from './schema'
 import { resolvers } from './resolvers'
 import { verifyToken, type GqlContext } from './auth'
 import { exportRouter } from './export/router'
+import { ALLOWED_ORIGINS } from './corsOrigin'
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 8877
 
@@ -24,9 +25,7 @@ async function main() {
 
   app.use(
     '/graphql',
-    // Includes 5174/5175 since Vite silently falls back to the next free port
-    // when 5173 is already taken by another dev-server instance.
-    cors<cors.CorsRequest>({ origin: ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175', 'http://localhost:3000'] }),
+    cors<cors.CorsRequest>({ origin: ALLOWED_ORIGINS }),
     express.json(),
     expressMiddleware(server, {
       context: async ({ req }) => {

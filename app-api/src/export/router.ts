@@ -20,8 +20,8 @@ import { fetchAllGstRatesForExport } from '../resolvers/gstRates'
 import { fetchAllEmployeesForExport } from '../resolvers/employees'
 import { fetchAllAttendanceForExport } from '../resolvers/attendance'
 import { fetchAllLeaveRequestsForExport } from '../resolvers/leaveRequests'
+import { ALLOWED_ORIGINS } from '../corsOrigin'
 
-const CORS_ORIGINS = ['http://localhost:5173', 'http://localhost:5174', 'http://localhost:5175', 'http://localhost:3000']
 
 function parseSortDir(v: unknown): 'ASC' | 'DESC' | undefined {
   return v === 'ASC' || v === 'DESC' ? v : undefined
@@ -183,7 +183,7 @@ export const exportRouter: Router = express.Router()
 
 // Content-Disposition isn't in the default CORS-safelisted response headers, so the
 // browser's fetch() can't read the server-chosen filename without this being exposed.
-exportRouter.use(cors<cors.CorsRequest>({ origin: CORS_ORIGINS, exposedHeaders: ['Content-Disposition'] }))
+exportRouter.use(cors<cors.CorsRequest>({ origin: ALLOWED_ORIGINS, exposedHeaders: ['Content-Disposition'] }))
 
 exportRouter.use((req, res, next) => {
   const auth = req.headers.authorization ?? ''

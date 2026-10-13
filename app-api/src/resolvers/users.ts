@@ -80,24 +80,17 @@ export const usersResolvers = {
       const employeeId = await nextEmployeeId()
       const passwordHash = await bcrypt.hash(input.password, 10)
 
-      const conn = await pool.getConnection()
-      try {
-        await conn.beginTransaction()
-        await conn.query(
-          'INSERT INTO employees (id, first_name, last_name, email, phone, designation, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [employeeId, input.firstName, input.lastName, input.email, input.phone ?? null, input.designation ?? null, auth.email],
-        )
-        await conn.query(
-          'INSERT INTO users (email, password_hash, employee_id, role_id, created_by) VALUES (?, ?, ?, ?, ?)',
-          [input.email, passwordHash, employeeId, input.roleId, auth.email],
-        )
-        await conn.commit()
-      } catch (err) {
-        await conn.rollback()
-        throw err
-      } finally {
-        conn.release()
-      }
+      // D1 batches run as a single transaction, so the employee + user rows land together or not at all.
+      await pool.batch([
+        {
+          sql: 'INSERT INTO employees (id, first_name, last_name, email, phone, designation, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          params: [employeeId, input.firstName, input.lastName, input.email, input.phone ?? null, input.designation ?? null, auth.email],
+        },
+        {
+          sql: 'INSERT INTO users (email, password_hash, employee_id, role_id, created_by) VALUES (?, ?, ?, ?, ?)',
+          params: [input.email, passwordHash, employeeId, input.roleId, auth.email],
+        },
+      ])
 
       await logAudit(pool, { email: auth.email, action: 'CREATE', entity: 'User', entityId: input.email, detail: `${input.firstName} ${input.lastName}` })
       const [rows] = await pool.query<RowDataPacket[]>(`${SELECT_USER} WHERE u.email = ?`, [input.email])

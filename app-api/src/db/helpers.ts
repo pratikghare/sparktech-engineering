@@ -1,4 +1,4 @@
-import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise'
+import type { Pool, RowDataPacket, ResultSetHeader } from './pool'
 
 export async function resolvePartyId(pool: Pool, partyName: string | null | undefined): Promise<number | null> {
   if (!partyName) return null
